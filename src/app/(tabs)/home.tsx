@@ -10,6 +10,7 @@ import { useSelectedLeague } from "../../context/SelectedLeagueContext";
 import { useWideLayout } from "../../hooks/useAppColumn";
 import { useAuth } from "../../hooks/useAuth";
 import { ChatContent } from "./chat";
+import { InfoContent } from "./info";
 import { LeaguesContent } from "./leagues";
 import { formatFinnishDate } from "../../lib/dates";
 import { supabase } from "../../lib/supabase";
@@ -48,20 +49,23 @@ export default function HomeScreen() {
   return wide ? <WideDashboard /> : <HomeContent />;
 }
 
-// Wide browser windows: the Koti, Liiga and Chat tabs side by side under one
-// header, each column scrolling on its own.
+// Wide browser windows: every tab on one page under one header - Koti,
+// Liiga, and a last column split into Chat (top) and Muu (bottom). Each
+// section scrolls on its own.
 function WideDashboard() {
   const columns = [
-    { key: "home", title: "Omat ottelut", content: <HomeContent embedded />, style: styles.homeColumn },
-    { key: "standings", title: "Sarjataulukot", content: <LeaguesContent embedded />, style: styles.standingsColumn },
-    { key: "chat", title: "Chat", content: <ChatContent embedded />, style: styles.chatColumn },
+    { key: "home", style: styles.homeColumn, sections: [{ title: "Omat ottelut", content: <HomeContent embedded /> }] },
+    { key: "standings", style: styles.standingsColumn, sections: [{ title: "Sarjataulukot", content: <LeaguesContent embedded /> }] },
+    { key: "chat", style: styles.chatColumn, sections: [{ title: "Chat", content: <ChatContent embedded /> }, { title: "Muu", content: <InfoContent embedded /> }] },
   ];
   return <View style={styles.page}>
-    <ScreenHeader wideNav="menu" />
+    <ScreenHeader />
     <View style={styles.dashboard}>
       {columns.map((column, index) => <View key={column.key} style={[styles.dashboardColumn, column.style, index > 0 && styles.dashboardColumnDivider]}>
-        <Text style={styles.dashboardColumnTitle}>{column.title.toUpperCase()}</Text>
-        <View style={styles.dashboardColumnBody}>{column.content}</View>
+        {column.sections.map((section, sectionIndex) => <View key={section.title} style={[styles.dashboardSection, sectionIndex > 0 && styles.dashboardSectionDivider]}>
+          <Text style={styles.dashboardColumnTitle}>{section.title.toUpperCase()}</Text>
+          <View style={styles.dashboardColumnBody}>{section.content}</View>
+        </View>)}
       </View>)}
     </View>
   </View>;
@@ -427,6 +431,8 @@ const styles = StyleSheet.create({
   homeColumn: { flex: 1.15 },
   standingsColumn: { flex: 1 },
   chatColumn: { flex: 1.1 },
+  dashboardSection: { flex: 1, minHeight: 0 },
+  dashboardSectionDivider: { borderTopWidth: 1, borderTopColor: colors.line },
   dashboardColumnTitle: { color: colors.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.1, paddingHorizontal: 22, paddingTop: 14, paddingBottom: 6, backgroundColor: colors.canvas, borderBottomWidth: 1, borderBottomColor: colors.line },
   dashboardColumnBody: { flex: 1, minHeight: 0 },
   scroll: { flex: 1 },
