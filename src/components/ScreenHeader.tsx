@@ -39,7 +39,8 @@ export default function ScreenHeader() {
     <Pressable disabled={!canPick} onPress={() => setPickerOpen(true)} accessibilityRole="button" accessibilityLabel="Vaihda liigaa" style={styles.titleButton}>
       <Text style={styles.brand} numberOfLines={1}>{title}</Text>
       {canPick ? <Text style={styles.chevron}>▾</Text> : null}
-    </Pressable>    <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
+    </Pressable>
+    <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
       <Pressable style={styles.backdrop} onPress={() => setPickerOpen(false)}>
         <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
           <View style={styles.sheetHeader}>
