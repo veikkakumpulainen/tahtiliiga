@@ -7,7 +7,10 @@ import LeagueInfoModal from "../../components/LeagueInfoModal";
 import LeagueRoundSchedule from "../../components/LeagueRoundSchedule";
 import ScreenHeader, { leagueStatusLabels } from "../../components/ScreenHeader";
 import { useSelectedLeague } from "../../context/SelectedLeagueContext";
+import { useWideLayout } from "../../hooks/useAppColumn";
 import { useAuth } from "../../hooks/useAuth";
+import { ChatContent } from "./chat";
+import { LeaguesContent } from "./leagues";
 import { formatFinnishDate } from "../../lib/dates";
 import { supabase } from "../../lib/supabase";
 import { buildPaymentUrl, getOrCreatePaymentId, PARTICIPATION_FEE } from "../../lib/stripe";
@@ -41,6 +44,31 @@ const today = () => new Date().toISOString().slice(0, 10);
 const isRegistrable = (league: OpenLeague) => league.status === "registration_open" && (!league.registration_deadline || league.registration_deadline >= today());
 
 export default function HomeScreen() {
+  const wide = useWideLayout();
+  return wide ? <WideDashboard /> : <HomeContent />;
+}
+
+// Wide browser windows: the Koti, Liiga and Chat tabs side by side under one
+// header, each column scrolling on its own.
+function WideDashboard() {
+  const columns = [
+    { key: "home", title: "Omat ottelut", content: <HomeContent embedded />, style: styles.homeColumn },
+    { key: "standings", title: "Sarjataulukot", content: <LeaguesContent embedded />, style: styles.standingsColumn },
+    { key: "chat", title: "Chat", content: <ChatContent embedded />, style: styles.chatColumn },
+  ];
+  return <View style={styles.page}>
+    <ScreenHeader />
+    <View style={styles.dashboard}>
+      {columns.map((column, index) => <View key={column.key} style={[styles.dashboardColumn, column.style, index > 0 && styles.dashboardColumnDivider]}>
+        <Text style={styles.dashboardColumnTitle}>{column.title.toUpperCase()}</Text>
+        <View style={styles.dashboardColumnBody}>{column.content}</View>
+      </View>)}
+    </View>
+  </View>;
+}
+
+// `embedded`: shown as a dashboard column, under the page's own header.
+function HomeContent({ embedded = false }: { embedded?: boolean }) {
   const { session } = useAuth();
   const { selectedLeague, isMyLeague, myLeagues, hasExplicitSelection, loading: leaguesLoading, refresh: refreshMyLeagues } = useSelectedLeague();
   // Without an unfinished league of their own, and until they pick one, the
@@ -250,7 +278,7 @@ export default function HomeScreen() {
     : currentLeagueTeams;
 
   return <View style={[styles.page, Platform.OS === "web" && styles.pageWeb]}>
-    <ScreenHeader />
+    {embedded ? null : <ScreenHeader />}
     <Modal visible={Boolean(inviteSuccess)} transparent animationType="fade" onRequestClose={() => {}}>
       <View style={styles.inviteSuccessBackdrop}>
         <View style={styles.inviteSuccessBox}>
@@ -393,6 +421,14 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.canvas },
   pageWeb: { paddingBottom: 3 },
+  dashboard: { flex: 1, flexDirection: "row", minHeight: 0 },
+  dashboardColumn: { minWidth: 0, minHeight: 0 },
+  dashboardColumnDivider: { borderLeftWidth: 1, borderLeftColor: colors.line },
+  homeColumn: { flex: 1.15 },
+  standingsColumn: { flex: 1 },
+  chatColumn: { flex: 1.1 },
+  dashboardColumnTitle: { color: colors.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.1, paddingHorizontal: 22, paddingTop: 14, paddingBottom: 6, backgroundColor: colors.canvas, borderBottomWidth: 1, borderBottomColor: colors.line },
+  dashboardColumnBody: { flex: 1, minHeight: 0 },
   scroll: { flex: 1 },
   content: { paddingBottom: 32 },
   scrollBody: { paddingHorizontal: 22, paddingTop: 10 },

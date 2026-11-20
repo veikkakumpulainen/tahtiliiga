@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Redirect, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import ScreenHeader from "../../components/ScreenHeader";
 import TeamRosterList, { groupRosterByTeam, type TeamRosterRow } from "../../components/TeamRosterList";
 import { useChatNotify } from "../../context/ChatNotifyContext";
+import { useWideLayout } from "../../hooks/useAppColumn";
 import { useAuth } from "../../hooks/useAuth";
 import { supabase } from "../../lib/supabase";
 import { colors, shadow } from "../../theme";
@@ -64,7 +65,17 @@ function formatListTime(createdAt: string) {
     : `${date.getDate()}.${date.getMonth() + 1}.`;
 }
 
+// On the wide dashboard (home.tsx) the chat is a column of Koti, so links to
+// this tab (e.g. a match card's chat button) land there with their params.
 export default function ChatTabScreen() {
+  const wide = useWideLayout();
+  const params = useLocalSearchParams();
+  if (wide) return <Redirect href={{ pathname: "/(tabs)/home", params }} />;
+  return <ChatContent />;
+}
+
+// `embedded`: shown as a dashboard column, under the page's own header.
+export function ChatContent({ embedded = false }: { embedded?: boolean }) {
   const { session } = useAuth();
   const { lastNotify, lastDeleted, unreadGroupIds, unreadLeagueIds, unreadQualificationMatchIds, unreadDirectIds, unreadAdminChatIds, markGroupRead, markLeagueRead, markQualificationMatchRead, markDirectRead, markAdminChatRead } = useChatNotify();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -650,7 +661,7 @@ export default function ChatTabScreen() {
   };
 
   if (!openConversation) return <View style={styles.page}>
-    <ScreenHeader />
+    {embedded ? null : <ScreenHeader />}
     {loadingList ? <ActivityIndicator color={colors.green} style={styles.listLoading} /> : <ScrollView contentContainerStyle={[styles.list, showNewConversationButton && styles.listWithNewConversation]} showsVerticalScrollIndicator={false}>
       {conversations.length === 0 ? <View style={styles.emptyState}><Text style={styles.emptyText}>Kun ilmoittaudut liigaan, sen tiedotteet näkyvät täällä. Lohkochat avautuu, kun kierros alkaa.</Text></View> : null}
       {conversations.map(renderRow)}
@@ -679,7 +690,7 @@ export default function ChatTabScreen() {
   </View>;
 
   return <KeyboardAvoidingView style={styles.page} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-    <ScreenHeader />
+    {embedded ? null : <ScreenHeader />}
     <View style={styles.threadHeader}>
       <Pressable onPress={closeThread} hitSlop={10} accessibilityRole="button" accessibilityLabel="Takaisin keskusteluihin" style={styles.back}>
         <Ionicons name="chevron-back" size={24} color={colors.green} />

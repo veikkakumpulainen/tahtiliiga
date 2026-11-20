@@ -1,9 +1,10 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useFocusEffect } from "expo-router";
+import { Link, Redirect, useFocusEffect } from "expo-router";
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import ScreenHeader from "../../components/ScreenHeader";
 import TeamRosterList, { groupRosterByTeam, type TeamRosterRow } from "../../components/TeamRosterList";
 import { useSelectedLeague } from "../../context/SelectedLeagueContext";
+import { useWideLayout } from "../../hooks/useAppColumn";
 import { useAuth } from "../../hooks/useAuth";
 import { formatFinnishDate } from "../../lib/dates";
 import { supabase } from "../../lib/supabase";
@@ -43,7 +44,15 @@ function movementMarker(movement: Movement) {
   return null;
 }
 
+// On the wide dashboard (home.tsx) the standings are a column of Koti.
 export default function LeaguesScreen() {
+  const wide = useWideLayout();
+  if (wide) return <Redirect href="/(tabs)/home" />;
+  return <LeaguesContent />;
+}
+
+// `embedded`: shown as a dashboard column, under the page's own header.
+export function LeaguesContent({ embedded = false }: { embedded?: boolean }) {
   const { session } = useAuth();
   const { selectedLeague, loading: leaguesContextLoading } = useSelectedLeague();
   const [league, setLeague] = useState<League | null>(null);
@@ -232,7 +241,7 @@ export default function LeaguesScreen() {
 
   return (
     <View style={[styles.page, Platform.OS === "web" && styles.pageWeb]}>
-      <ScreenHeader />
+      {embedded ? null : <ScreenHeader />}
       {loadingLeague ? <ActivityIndicator color={colors.green} style={styles.loading} /> : !league ? <View style={styles.body}>
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>{session ? "Et ole vielä ilmoittautunut liigaan." : "Ei avoinna olevaa liigaa juuri nyt."}</Text>
