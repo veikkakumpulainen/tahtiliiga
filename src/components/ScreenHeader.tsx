@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelectedLeague } from "../context/SelectedLeagueContext";
@@ -14,7 +15,9 @@ export const leagueStatusLabels: Record<string, string> = {
   finished: "Päättynyt",
 };
 
-export default function ScreenHeader() {
+// The wide web dashboard has no tab bar: its header links to the Muu page
+// ("menu"), and the Muu page's header links back to the dashboard ("back").
+export default function ScreenHeader({ wideNav }: { wideNav?: "menu" | "back" }) {
   const insets = useSafeAreaInsets();
   const { allLeagues, myLeagues, selectedLeague, hasExplicitSelection, selectLeague } = useSelectedLeague();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -40,6 +43,9 @@ export default function ScreenHeader() {
       <Text style={styles.brand} numberOfLines={1}>{title}</Text>
       {canPick ? <Text style={styles.chevron}>▾</Text> : null}
     </Pressable>
+    {wideNav ? <Pressable onPress={() => router.navigate(wideNav === "menu" ? "/(tabs)/info" : "/(tabs)/home")} accessibilityRole="button" style={({ pressed }) => [styles.navButton, pressed && styles.navButtonPressed]}>
+      <Text style={styles.navButtonText}>{wideNav === "menu" ? "☰  Muu" : "←  Takaisin"}</Text>
+    </Pressable> : null}
     <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
       <Pressable style={styles.backdrop} onPress={() => setPickerOpen(false)}>
         <Pressable style={styles.sheet} onPress={(event) => event.stopPropagation()}>
@@ -74,6 +80,9 @@ const styles = StyleSheet.create({
   titleButton: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
   brand: { color: colors.surface, fontSize: 16, fontWeight: "800", flexShrink: 1 },
   chevron: { color: colors.lime, fontSize: 14, fontWeight: "900" },
+  navButton: { marginLeft: "auto", borderWidth: 1, borderColor: colors.lime, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 14 },
+  navButtonPressed: { backgroundColor: "rgba(0,0,0,0.15)" },
+  navButtonText: { color: colors.lime, fontSize: 13, fontWeight: "800" },
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: 20 },
   sheet: { backgroundColor: colors.surface, borderRadius: 18, padding: 18, width: "100%", maxWidth: 460, maxHeight: "80%" },
   sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 },

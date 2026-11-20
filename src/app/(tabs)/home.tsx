@@ -57,7 +57,7 @@ function WideDashboard() {
     { key: "chat", title: "Chat", content: <ChatContent embedded />, style: styles.chatColumn },
   ];
   return <View style={styles.page}>
-    <ScreenHeader />
+    <ScreenHeader wideNav="menu" />
     <View style={styles.dashboard}>
       {columns.map((column, index) => <View key={column.key} style={[styles.dashboardColumn, column.style, index > 0 && styles.dashboardColumnDivider]}>
         <Text style={styles.dashboardColumnTitle}>{column.title.toUpperCase()}</Text>

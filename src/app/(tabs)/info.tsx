@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { colors } from "../../theme";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../hooks/useAuth";
+import { useWideLayout } from "../../hooks/useAppColumn";
 import { unregisterPushToken } from "../../hooks/usePushNotifications";
 import ScreenHeader from "../../components/ScreenHeader";
 
@@ -11,11 +12,12 @@ const infoItems = ["Kaikki tähtiliigasta", "Liigakonsepti + säännöt", "Yhtey
 
 export default function InfoScreen() {
   const { session } = useAuth();
+  const wide = useWideLayout();
   const [isAdmin, setIsAdmin] = useState(false);
   const [infoModal, setInfoModal] = useState<string | null>(null);
   const logout = async () => { await unregisterPushToken(); if (supabase) await supabase.auth.signOut(); router.replace(Platform.OS === "web" ? "/" : "/(auth)/login"); };
   useEffect(() => { if (!supabase || !session?.user.id) return; void supabase.rpc("is_admin").then(({ data }) => setIsAdmin(data === true)); }, [session?.user.id]);
-  return <View style={styles.page}><ScreenHeader /><ScrollView style={styles.scroll} contentContainerStyle={styles.content}><View style={styles.body}><View style={styles.infoRow}>{infoItems.map((label) => <Pressable key={label} onPress={() => setInfoModal(label)} style={styles.infoButton}><Text style={styles.infoButtonText}>{label}</Text></Pressable>)}</View>{session ? <>
+  return <View style={styles.page}><ScreenHeader wideNav={wide ? "back" : undefined} /><ScrollView style={styles.scroll} contentContainerStyle={styles.content}><View style={styles.body}><View style={styles.infoRow}>{infoItems.map((label) => <Pressable key={label} onPress={() => setInfoModal(label)} style={styles.infoButton}><Text style={styles.infoButtonText}>{label}</Text></Pressable>)}</View>{session ? <>
     <Pressable onPress={() => router.push("/profile/edit" as never)} style={styles.profile}><Text style={styles.profileText}>Omat tiedot</Text></Pressable>
     <Pressable onPress={() => router.push("/settings" as never)} style={styles.settings}><Text style={styles.profileText}>Asetukset</Text></Pressable>
     {isAdmin ? <Pressable onPress={() => router.push("/admin" as never)} style={styles.admin}><Text style={styles.adminLink}>Avaa admin-näkymä</Text></Pressable> : null}
