@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import LoadingScreen from "../../components/LoadingScreen";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, tabBarHeight } from "../../theme";
-import { useAppColumn, useWideLayout, wideLayoutMaxWidth, appColumnMaxWidth } from "../../hooks/useAppColumn";
+import { useAppColumn, useWideLayout, wideLayoutMaxWidth } from "../../hooks/useAppColumn";
 import { useAuth } from "../../hooks/useAuth";
 import { useUnreadChat } from "../../hooks/useUnreadChat";
 import { useWebAppAccess } from "../../hooks/useWebAppAccess";
@@ -28,9 +28,9 @@ export default function TabLayout() {
   // few pixels behind the tab bar's top edge during scroll.
   // Wide screens (web) would otherwise put labels beside the icons.
   // On the wide dashboard layout the Liiga and Chat tabs are part of Koti, so
-  // they're hidden, and Muu keeps the phone-width column inside the wide page.
+  // they're hidden; Muu draws its own phone-width panel (info.tsx).
   return <View style={[styles.column, wide ? styles.wideColumn : appColumn]}><Tabs screenOptions={{ headerShown: false, tabBarLabelPosition: "below-icon", tabBarActiveTintColor: colors.green, tabBarInactiveTintColor: "#8C8577", tabBarStyle: wide ? { display: "none" } : { height: tabBarHeight + insets.bottom - 2, paddingTop: 8, paddingBottom: insets.bottom, borderTopColor: colors.line, backgroundColor: colors.surface }, tabBarLabelStyle: { fontSize: 11, fontWeight: "700", marginBottom: 10 } }}>
-    {tabs.map(([name, title, icon]) => <Tabs.Screen key={name} name={name} options={{ title, ...(wide && (name === "leagues" || name === "chat") ? { href: null } : {}), ...(wide && name === "info" ? { sceneStyle: styles.narrowScene } : {}), tabBarIcon: ({ color, focused }) => <View>
+    {tabs.map(([name, title, icon]) => <Tabs.Screen key={name} name={name} options={{ title, ...(wide && (name === "leagues" || name === "chat") ? { href: null } : {}), tabBarIcon: ({ color, focused }) => <View>
       <Text style={{ color, fontSize: focused ? 25 : 23, fontWeight: "800" }}>{icon}</Text>
       {name === "chat" && hasUnreadChat ? <View style={styles.unreadDot} /> : null}
     </View> }} />)}
@@ -39,7 +39,5 @@ export default function TabLayout() {
 
 const styles = StyleSheet.create({
   column: { flex: 1, backgroundColor: colors.canvas },
-  wideColumn: { width: "100%", maxWidth: wideLayoutMaxWidth, alignSelf: "center", borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.line },
-  narrowScene: { width: "100%", maxWidth: appColumnMaxWidth, alignSelf: "center", borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.line },
-  unreadDot: { position: "absolute", top: -1, right: -3, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.coral, borderWidth: 1.5, borderColor: colors.surface },
+  wideColumn: { width: "100%", maxWidth: wideLayoutMaxWidth, alignSelf: "center", borderLeftWidth: 1, borderRightWidth: 1, borderColor: colors.line },  unreadDot: { position: "absolute", top: -1, right: -3, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.coral, borderWidth: 1.5, borderColor: colors.surface },
 });
