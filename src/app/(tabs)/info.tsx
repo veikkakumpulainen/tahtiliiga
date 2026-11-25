@@ -4,6 +4,7 @@ import { Redirect, router } from "expo-router";
 import { colors } from "../../theme";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../hooks/useAuth";
+import { useColumnInset } from "../../context/DashboardColumnContext";
 import { useWideLayout } from "../../hooks/useAppColumn";
 import { unregisterPushToken } from "../../hooks/usePushNotifications";
 import ScreenHeader from "../../components/ScreenHeader";
@@ -20,6 +21,8 @@ export default function InfoScreen() {
 // `embedded`: shown inside the dashboard, under the page's own header.
 export function InfoContent({ embedded = false }: { embedded?: boolean }) {
   const { session } = useAuth();
+  // On the wide dashboard the info sheets open over the Chat/Muu column.
+  const columnInset = useColumnInset();
   const [isAdmin, setIsAdmin] = useState(false);
   const [infoModal, setInfoModal] = useState<string | null>(null);
   const logout = async () => { await unregisterPushToken(); if (supabase) await supabase.auth.signOut(); router.replace(Platform.OS === "web" ? "/" : "/(auth)/login"); };
@@ -32,7 +35,7 @@ export function InfoContent({ embedded = false }: { embedded?: boolean }) {
   </> : <>
     <Pressable onPress={() => router.push("/(auth)/login" as never)} style={styles.profile}><Text style={styles.profileText}>Kirjaudu sisään</Text></Pressable>
     <Pressable onPress={() => router.push("/(auth)/register" as never)} style={styles.admin}><Text style={styles.adminLink}>Luo tili</Text></Pressable>
-  </>}</View><Modal visible={infoModal !== null} transparent animationType="slide" onRequestClose={() => setInfoModal(null)}><View style={styles.modalBackdrop}><Pressable style={styles.modalBackdropTap} onPress={() => setInfoModal(null)} /><View style={styles.modalBox}><View style={styles.modalHeader}><Text style={styles.modalTitle}>{infoModal}</Text><Pressable onPress={() => setInfoModal(null)} accessibilityRole="button" accessibilityLabel="Sulje"><Text style={styles.modalClose}>×</Text></Pressable></View>{infoModal === "Kaikki tähtiliigasta" ? <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalContentInner} showsVerticalScrollIndicator={false}><AllAboutContent onContactPress={() => setInfoModal("Yhteyttä")} /></ScrollView> : infoModal === "Liigakonsepti + säännöt" ? <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalContentInner} showsVerticalScrollIndicator={false}><LeagueRulesContent /></ScrollView> : infoModal === "Yhteyttä" ? <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalContentInner} showsVerticalScrollIndicator={false}><ContactContent /></ScrollView> : <Text style={styles.modalCopy}>Sisältö tulossa pian.</Text>}</View></View></Modal></ScrollView></View>;
+  </>}</View><Modal visible={infoModal !== null} transparent animationType="slide" onRequestClose={() => setInfoModal(null)}><View style={[styles.modalBackdrop, columnInset]}><Pressable style={styles.modalBackdropTap} onPress={() => setInfoModal(null)} /><View style={styles.modalBox}><View style={styles.modalHeader}><Text style={styles.modalTitle}>{infoModal}</Text><Pressable onPress={() => setInfoModal(null)} accessibilityRole="button" accessibilityLabel="Sulje"><Text style={styles.modalClose}>×</Text></Pressable></View>{infoModal === "Kaikki tähtiliigasta" ? <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalContentInner} showsVerticalScrollIndicator={false}><AllAboutContent onContactPress={() => setInfoModal("Yhteyttä")} /></ScrollView> : infoModal === "Liigakonsepti + säännöt" ? <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalContentInner} showsVerticalScrollIndicator={false}><LeagueRulesContent /></ScrollView> : infoModal === "Yhteyttä" ? <ScrollView style={styles.modalContent} contentContainerStyle={styles.modalContentInner} showsVerticalScrollIndicator={false}><ContactContent /></ScrollView> : <Text style={styles.modalCopy}>Sisältö tulossa pian.</Text>}</View></View></Modal></ScrollView></View>;
 }
 
 function AllAboutContent({ onContactPress }: { onContactPress: () => void }) {

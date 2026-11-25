@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { useColumnInset } from "../context/DashboardColumnContext";
 import { formatFinnishDate } from "../lib/dates";
 import { supabase } from "../lib/supabase";
 import { colors } from "../theme";
@@ -39,6 +40,7 @@ export default function LeagueRoundSchedule({ leagueId, visible: controlledVisib
   const [rounds, setRounds] = useState<LeagueRound[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const columnInset = useColumnInset();
 
   useEffect(() => {
     if (!visible || !supabase) return;
@@ -62,7 +64,7 @@ export default function LeagueRoundSchedule({ leagueId, visible: controlledVisib
       <Text style={styles.arrow}>→</Text>
     </Pressable> : null}
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <Pressable style={styles.backdrop} onPress={close}>
+      <Pressable style={[styles.backdrop, columnInset]} onPress={close}>
         <Pressable style={styles.modal} onPress={(event) => event.stopPropagation()}>
           <View style={styles.header}>
             <View><Text style={styles.eyebrow}>LIIGAN AIKATAULU</Text><Text style={styles.title}>Kierrokset</Text></View>

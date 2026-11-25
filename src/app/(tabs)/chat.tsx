@@ -6,6 +6,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import ScreenHeader from "../../components/ScreenHeader";
 import TeamRosterList, { groupRosterByTeam, type TeamRosterRow } from "../../components/TeamRosterList";
 import { useChatNotify } from "../../context/ChatNotifyContext";
+import { useColumnInset } from "../../context/DashboardColumnContext";
 import { useWideLayout } from "../../hooks/useAppColumn";
 import { useAuth } from "../../hooks/useAuth";
 import { supabase } from "../../lib/supabase";
@@ -77,6 +78,8 @@ export default function ChatTabScreen() {
 // `embedded`: shown as a dashboard column, under the page's own header.
 export function ChatContent({ embedded = false }: { embedded?: boolean }) {
   const { session } = useAuth();
+  // On the wide dashboard the chat's dialogs open over the chat column.
+  const cardInset = useColumnInset(24);
   const { lastNotify, lastDeleted, unreadGroupIds, unreadLeagueIds, unreadQualificationMatchIds, unreadDirectIds, unreadAdminChatIds, markGroupRead, markLeagueRead, markQualificationMatchRead, markDirectRead, markAdminChatRead } = useChatNotify();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -591,7 +594,7 @@ export function ChatContent({ embedded = false }: { embedded?: boolean }) {
 
   const existingMemberIds = new Set(pickerMode === "add" ? adminMembers.map((member) => member.user_id) : []);
   const renderPicker = () => <Modal visible={pickerMode !== null} transparent animationType="fade" onRequestClose={() => setPickerMode(null)}>
-    <Pressable style={styles.membersBackdrop} onPress={() => setPickerMode(null)}>
+    <Pressable style={[styles.membersBackdrop, cardInset]} onPress={() => setPickerMode(null)}>
       <Pressable style={styles.membersModal} onPress={(event) => event.stopPropagation()}>
         <View style={styles.membersHeader}>
           <Text style={styles.membersTitle}>{pickerMode === "add" ? "Lisää henkilöitä" : "Uusi keskustelu"}</Text>
@@ -672,7 +675,7 @@ export function ChatContent({ embedded = false }: { embedded?: boolean }) {
       <Text style={styles.newConversationText}>Uusi keskustelu</Text>
     </Pressable> : null}
     <Modal visible={!!actionConversation} transparent animationType="fade" onRequestClose={() => setActionConversation(null)}>
-      <Pressable style={styles.membersBackdrop} onPress={() => setActionConversation(null)}>
+      <Pressable style={[styles.membersBackdrop, cardInset]} onPress={() => setActionConversation(null)}>
         <Pressable style={styles.membersModal} onPress={(event) => event.stopPropagation()}>
           <Text style={styles.actionTitle} numberOfLines={1}>{actionConversation?.title}</Text>
           <Text style={styles.actionSubtitle} numberOfLines={1}>{actionConversation?.subtitle}</Text>
@@ -736,7 +739,7 @@ export function ChatContent({ embedded = false }: { embedded?: boolean }) {
     </View> : null}
     {error ? <Text style={styles.error}>{error}</Text> : null}
     <Modal visible={showMembers} transparent animationType="fade" onRequestClose={() => setShowMembers(false)}>
-      <Pressable style={styles.membersBackdrop} onPress={() => setShowMembers(false)}>
+      <Pressable style={[styles.membersBackdrop, cardInset]} onPress={() => setShowMembers(false)}>
         <Pressable style={styles.membersModal} onPress={(event) => event.stopPropagation()}>
           <View style={styles.membersHeader}>
             <Text style={styles.membersTitle}>{openConversation.type === "qualification" ? "Vastustajan pelaajat" : openConversation.type === "direct" || openConversation.type === "admin" ? "Keskustelun jäsenet" : "Lohkon joukkueet"}</Text>
@@ -775,7 +778,7 @@ export function ChatContent({ embedded = false }: { embedded?: boolean }) {
       </Pressable>
     </Modal>
     <Modal visible={showInfo} transparent animationType="fade" onRequestClose={() => setShowInfo(false)}>
-      <Pressable style={styles.membersBackdrop} onPress={() => setShowInfo(false)}>
+      <Pressable style={[styles.membersBackdrop, cardInset]} onPress={() => setShowInfo(false)}>
         <Pressable style={styles.membersModal} onPress={(event) => event.stopPropagation()}>
           <View style={styles.membersHeader}>
             <Text style={styles.membersTitle}>{infoTexts[openConversation.type][0]}</Text>
@@ -786,7 +789,7 @@ export function ChatContent({ embedded = false }: { embedded?: boolean }) {
       </Pressable>
     </Modal>
     <Modal visible={!!actionMessage} transparent animationType="fade" onRequestClose={() => setActionMessage(null)}>
-      <Pressable style={styles.membersBackdrop} onPress={() => setActionMessage(null)}>
+      <Pressable style={[styles.membersBackdrop, cardInset]} onPress={() => setActionMessage(null)}>
         <Pressable style={styles.membersModal} onPress={(event) => event.stopPropagation()}>
           <Pressable disabled={deleting} onPress={() => confirmDelete ? void deleteMessage() : setConfirmDelete(true)} style={[styles.deleteButton, confirmDelete && styles.deleteButtonConfirm]}>
             {deleting ? <ActivityIndicator color={colors.surface} /> : <Text style={[styles.deleteButtonText, confirmDelete && styles.deleteButtonTextConfirm]}>{confirmDelete ? "Vahvista poisto" : "Poista viesti"}</Text>}

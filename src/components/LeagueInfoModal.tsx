@@ -1,12 +1,14 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import LeagueIntroContent from "./LeagueIntroContent";
+import { useColumnInset } from "../context/DashboardColumnContext";
 import { colors } from "../theme";
 
 // The league's Info text as a sheet sliding up from the bottom. Used by the
 // home screen's Info button and the admin preview, so both look the same.
 export default function LeagueInfoModal({ visible, title, text, onClose }: { visible: boolean; title: string; text: string; onClose: () => void }) {
+  const columnInset = useColumnInset();
   return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-    <View style={styles.backdrop}>
+    <View style={[styles.backdrop, columnInset]}>
       <Pressable style={styles.backdropTap} onPress={onClose} />
       <View style={styles.box}>
         <View style={styles.header}>

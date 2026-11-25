@@ -4,6 +4,7 @@ import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, 
 import ScreenHeader from "../../components/ScreenHeader";
 import TeamRosterList, { groupRosterByTeam, type TeamRosterRow } from "../../components/TeamRosterList";
 import { useSelectedLeague } from "../../context/SelectedLeagueContext";
+import { useColumnInset } from "../../context/DashboardColumnContext";
 import { useWideLayout } from "../../hooks/useAppColumn";
 import { useAuth } from "../../hooks/useAuth";
 import { formatFinnishDate } from "../../lib/dates";
@@ -54,6 +55,7 @@ export default function LeaguesScreen() {
 // `embedded`: shown as a dashboard column, under the page's own header.
 export function LeaguesContent({ embedded = false }: { embedded?: boolean }) {
   const { session } = useAuth();
+  const cardInset = useColumnInset(24);
   const { selectedLeague, loading: leaguesContextLoading } = useSelectedLeague();
   const [league, setLeague] = useState<League | null>(null);
   const [category, setCategory] = useState<string>("avoin");
@@ -266,7 +268,7 @@ export function LeaguesContent({ embedded = false }: { embedded?: boolean }) {
           </Pressable> : null}
         </View>
         <Modal visible={viewPickerVisible} transparent animationType="fade" onRequestClose={() => setViewPickerVisible(false)}>
-          <Pressable style={styles.viewPickerBackdrop} onPress={() => setViewPickerVisible(false)}>
+          <Pressable style={[styles.viewPickerBackdrop, cardInset]} onPress={() => setViewPickerVisible(false)}>
             <Pressable style={styles.viewPickerCard} onPress={(event) => event.stopPropagation()}>
               <Text style={styles.viewPickerTitle}>Valitse näkymä</Text>
               {visibleCategories.map(([categoryValue, categoryText]) => <View key={categoryValue} style={styles.viewPickerGroup}>

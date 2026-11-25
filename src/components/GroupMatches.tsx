@@ -2,8 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
-import { useDashboardColumn } from "../context/DashboardColumnContext";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useColumnInset } from "../context/DashboardColumnContext";
 import { formatFinnishDate, formatFinnishDateTime } from "../lib/dates";
 import { supabase } from "../lib/supabase";
 import { colors, shadow } from "../theme";
@@ -76,12 +76,9 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
   const [matches, setMatches] = useState<Match[]>([]);
   const [roundName, setRoundName] = useState<string | null>(null);
   // On the wide web dashboard the editor and its pickers open over the Omat
-  // ottelut column: the full-window backdrop gets side padding that leaves
-  // just that column for the content (see DashboardColumnContext).
-  const columnFrame = useDashboardColumn();
-  const { width: windowWidth } = useWindowDimensions();
-  const columnInset = columnFrame ? { paddingLeft: columnFrame.left, paddingRight: Math.max(0, windowWidth - columnFrame.left - columnFrame.width) } : null;
-  const pickerInset = columnInset ? { paddingLeft: columnInset.paddingLeft + 24, paddingRight: columnInset.paddingRight + 24 } : null;
+  // ottelut column (see DashboardColumnContext).
+  const columnInset = useColumnInset();
+  const pickerInset = useColumnInset(24);
   // Regular-round private chats are captain-to-captain, so only the captain gets the chat button there.
   const [isCaptain, setIsCaptain] = useState(false);
   const [openingChatId, setOpeningChatId] = useState<string | null>(null);
