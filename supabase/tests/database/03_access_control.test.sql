@@ -2,7 +2,7 @@
 -- vaativat ylläpitäjän ja kirjautumaton näkee vain julkisen.
 begin;
 \ir helpers.psql
-select plan(28);
+select plan(31);
 
 create temp table ctx as
 select tests.create_user('admin@test.fi', 'Ylla', 'Pito', 'male', true) as admin_id;
@@ -42,6 +42,9 @@ select tests.run_as(home_captain, format('update public.profiles set role = %L w
 select is((select role from public.profiles where id = (select home_captain from ctx)), 'user', 'player cannot make themselves an admin');
 select is(tests.count_as(home_captain, 'select id from public.profiles'), 1, 'player sees only their own profile') from ctx;
 select is(tests.count_as(null, 'select id from public.profiles'), 0, 'anonymous user sees no profiles');
+select isnt(tests.run_as(null, format('select * from public.get_league_team_rosters(%L)', league_id)), null, 'anonymous user cannot read player names') from ctx;
+select is(tests.count_as(null, format('select * from public.get_league_public_teams(%L)', league_id)), 6, 'anonymous user sees the teams without names') from ctx;
+select is(tests.count_as(home_captain, format('select * from public.get_league_team_rosters(%L)', league_id)) > 0, true, 'logged-in player still sees the rosters') from ctx;
 
 -- Ottelut
 select isnt(tests.run_as(outsider, format('select public.save_match_details(%L, null, null, 2, 0, %L::jsonb, null, %L, array[]::uuid[], array[]::uuid[], null, null)', own_match, '[]', 'completed')), null, 'outsider cannot record a result') from ctx;

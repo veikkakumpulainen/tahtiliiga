@@ -34,6 +34,7 @@ type UpcomingLeague = { id: string; name: string; start_date: string; end_date: 
 type TeamPlayer = { id: string; name: string; pending: boolean; isCaptain: boolean };
 type Team = { id: string; name: string; category: string; players: TeamPlayer[] };
 type RosterRow = { team_id: string; team_name: string; category: string; player_id: string; first_name: string; last_name: string; is_captain: boolean; status: string };
+type PublicTeamRow = { team_id: string; team_name: string; category: string; player_count: number; league_player_count: number };
 const categories = [["avoin", "Avoin"], ["mixty", "Mixty"]] as const;
 type InfoModal = "about" | "league" | "vision" | "leagueIntro";
 type Invitation = { team_id: string; team_name: string; league_id: string; league_name: string; captain_name: string | null; league_start_date: string; league_end_date: string | null };
@@ -108,6 +109,9 @@ export default function WebHomeScreen() {
   const [roundScheduleError, setRoundScheduleError] = useState("");
   const [linkCopied, setLinkCopied] = useState(false);
   const [rosterRows, setRosterRows] = useState<RosterRow[]>([]);
+  // Without a login the team list has no players, so the count comes from
+  // get_league_public_teams instead of counting names.
+  const [publicPlayerCount, setPublicPlayerCount] = useState<number | null>(null);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [respondingTeamId, setRespondingTeamId] = useState<string | null>(null);
   const [inviteError, setInviteError] = useState("");
@@ -132,22 +136,33 @@ export default function WebHomeScreen() {
     setLeague(openLeague);
     setOngoingLeague(rows.find((item) => item.status === "ongoing") ?? null);
     setUpcomingLeague(openLeague ? null : rows.find((item) => item.status === "upcoming") ?? null);
-    if (openLeague) {
+    if (openLeague && session) {
       const { data: rosterRows } = await supabase.rpc("get_league_team_rosters", { target_league_id: openLeague.id });
       const rosterList = (rosterRows ?? []) as RosterRow[];
       setRosterRows(rosterList);
       setTeams(groupRosterByTeam(rosterList));
+      setPublicPlayerCount(null);
+    } else if (openLeague) {
+      // Visitors who aren't logged in see the teams but no player names
+      // (139_hide_player_names_from_anonymous.sql).
+      const { data: publicRows } = await supabase.rpc("get_league_public_teams", { target_league_id: openLeague.id });
+      const publicTeams = (publicRows ?? []) as PublicTeamRow[];
+      setRosterRows([]);
+      setTeams(publicTeams.map((row) => ({ id: row.team_id, name: row.team_name, category: row.category, players: [] })));
+      setPublicPlayerCount(publicTeams[0]?.league_player_count ?? 0);
     } else {
       setRosterRows([]);
       setTeams([]);
+      setPublicPlayerCount(null);
     }
     setLoading(false);
   };
 
+  // Logging in or out switches between the named and the anonymous lists.
   useEffect(() => {
     void loadLeague();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cityId]);
+  }, [cityId, session?.user.id]);
 
 
   const loadInvitations = async () => {
@@ -377,7 +392,7 @@ export default function WebHomeScreen() {
           <View style={[styles.teamList, !isMobile && styles.teamListFill]}>
             {(() => {
               const categoryTeams = teams.filter((team) => team.category === selectedCategory);
-              const leaguePlayerCount = new Set(teams.flatMap((team) => team.players.map((player) => player.id))).size;
+              const leaguePlayerCount = publicPlayerCount ?? new Set(teams.flatMap((team) => team.players.map((player) => player.id))).size;
               return <>
                 <Text style={styles.teamListTitle}>{`Pelaajia liigassa (${leaguePlayerCount})`}</Text>
                 <View style={styles.categorySwitch}>
