@@ -68,6 +68,9 @@ export function LeaguesContent({ embedded = false }: { embedded?: boolean }) {
   const [ownTeamId, setOwnTeamId] = useState<string | null>(null);
   const [qualificationRoundActive, setQualificationRoundActive] = useState(false);
   const [nextRoundStartDate, setNextRoundStartDate] = useState<string | null>(null);
+  // Set during a regular round that has a next round; `qualifies` when that
+  // next round is a qualification round (only then do 2nd/3rd play one).
+  const [projection, setProjection] = useState<{ qualifies: boolean } | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const [pendingScrollGroupId, setPendingScrollGroupId] = useState<string | null>(null);
 
@@ -148,14 +151,19 @@ export function LeaguesContent({ embedded = false }: { embedded?: boolean }) {
   }, [league, category, standingsView]);
 
   const loadRoundState = useCallback(async () => {
-    if (!supabase || !league || league.status !== "ongoing") { setQualificationRoundActive(false); setNextRoundStartDate(null); return; }
+    if (!supabase || !league || league.status !== "ongoing") { setQualificationRoundActive(false); setNextRoundStartDate(null); setProjection(null); return; }
     const client = supabase;
     const leagueId = league.id;
-    const { data } = await client.from("league_rounds").select("id, end_date").eq("league_id", leagueId).eq("round_type", "qualification").eq("status", "active").maybeSingle();
-    setQualificationRoundActive(Boolean(data));
-    if (!data) { setNextRoundStartDate(null); return; }
-    const { data: nextRound } = await client.from("league_rounds").select("start_date").eq("league_id", leagueId).eq("status", "draft").gte("start_date", data.end_date).order("start_date", { ascending: true }).limit(1).maybeSingle();
-    setNextRoundStartDate(nextRound?.start_date ?? null);
+    const { data: activeRound } = await client.from("league_rounds").select("id, end_date, round_type").eq("league_id", leagueId).eq("status", "active").maybeSingle();
+    const { data: nextRound } = activeRound
+      ? await client.from("league_rounds").select("start_date, round_type").eq("league_id", leagueId).eq("status", "draft").gte("start_date", activeRound.end_date).order("start_date", { ascending: true }).limit(1).maybeSingle()
+      : { data: null };
+    const qualification = activeRound?.round_type === "qualification";
+    setQualificationRoundActive(qualification);
+    setNextRoundStartDate(qualification ? nextRound?.start_date ?? null : null);
+    // A regular round with a round after it: show where the teams would move
+    // if it ended now. The last round of the league moves nobody that matters.
+    setProjection(activeRound?.round_type === "regular" && nextRound ? { qualifies: nextRound.round_type === "qualification" } : null);
   }, [league]);
 
   // Rounds change while the app stays open (admin completes one, starts the
@@ -308,10 +316,25 @@ export function LeaguesContent({ embedded = false }: { embedded?: boolean }) {
               <Text style={styles.legendItem}><Text style={styles.relegated}>▼</Text> Putoaa alempaan lohkoon</Text>
               <Text style={styles.legendItem}><Text style={styles.qualifies}>⇅</Text> Pelaa karsintaottelun</Text>
             </View>
+          </View> : projection && standings.some((standing) => standing.played > 0) ? <View style={styles.projectionLegend}>
+            <Text style={styles.legendTitle}>Jos kierros päättyisi nyt</Text>
+            <View style={[styles.legend, styles.legendCompact]}>
+              <Text style={styles.legendItem}><Text style={styles.promoted}>▲</Text> Nousemassa ylempään lohkoon</Text>
+              <Text style={styles.legendItem}><Text style={styles.relegated}>▼</Text> Putoamassa alempaan lohkoon</Text>
+              {projection.qualifies ? <Text style={styles.legendItem}><Text style={styles.qualifies}>⇅</Text> Pelaamassa karsintaottelua</Text> : null}
+            </View>
           </View> : null}{groupIds.map((groupId, groupIndex) => {
             const groupStandings = standings.filter((standing) => standing.group_id === groupId).sort((left, right) => (left.rank_position ?? Number.MAX_SAFE_INTEGER) - (right.rank_position ?? Number.MAX_SAFE_INTEGER));
             const groupNumber = groupNumberOf(groupStandings[0]?.group_name);
             const lastRank = Math.max(...groupStandings.map((row, index) => row.rank_position ?? index + 1));
+            // During a regular round, a group's order means nothing until it
+            // has played; qualification spots only exist if one follows.
+            const showProjection = Boolean(projection) && groupStandings.some((row) => row.played > 0);
+            const markerFor = (rank: number) => {
+              if (!qualificationRoundActive && !showProjection) return null;
+              const movement = movementOf(rank, lastRank, groupNumber, topGroupNumber, bottomGroupNumber);
+              return movementMarker(movement === "qualifies" && !qualificationRoundActive && !projection?.qualifies ? null : movement);
+            };
             return <View key={`group-${groupId}-${groupIndex}-${ownGroupLayoutPass}`} style={styles.groupSection} onLayout={(event) => {
               if (pendingScrollGroupId === groupId) {
                 scrollRef.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - 12), animated: true });
@@ -323,7 +346,7 @@ export function LeaguesContent({ embedded = false }: { embedded?: boolean }) {
                 <View style={styles.header}>
                   <Text style={[styles.headCell, styles.rank]}>SIJA</Text><Text style={[styles.headCell, styles.team]}>JOUKKUE</Text><Text style={styles.headCell}>O</Text><Text style={styles.headCell}>V</Text><Text style={styles.headCell}>H</Text><Text style={styles.headCell}>P</Text>
                 </View>
-                {groupStandings.map((row, index) => renderStandingRow(`group-${groupId}-team-${row.team_id}-${index}`, row, row.rank_position ?? index + 1, qualificationRoundActive ? movementMarker(movementOf(row.rank_position ?? index + 1, lastRank, groupNumber, topGroupNumber, bottomGroupNumber)) : null))}
+                {groupStandings.map((row, index) => renderStandingRow(`group-${groupId}-team-${row.team_id}-${index}`, row, row.rank_position ?? index + 1, markerFor(row.rank_position ?? index + 1)))}
               </View>
             </View>;
           })}</>}
@@ -375,6 +398,9 @@ const styles = StyleSheet.create({
   empty: { backgroundColor: colors.mint, borderRadius: 18, padding: 20, ...shadow },
   registeredEmpty: { marginTop: 12 },
   legend: { marginTop: 12, gap: 4 },
+  projectionLegend: { marginTop: 4 },
+  legendCompact: { marginTop: 6 },
+  legendTitle: { color: colors.green, fontSize: 12, fontWeight: "900" },
   legendItem: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   promoted: { color: "#4CAF50", fontWeight: "900" },
   relegated: { color: colors.coral, fontWeight: "900" },
