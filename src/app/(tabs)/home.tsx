@@ -8,6 +8,7 @@ import LeagueRoundSchedule from "../../components/LeagueRoundSchedule";
 import ScreenHeader, { leagueStatusLabels } from "../../components/ScreenHeader";
 import { useSelectedLeague } from "../../context/SelectedLeagueContext";
 import { useWideLayout } from "../../hooks/useAppColumn";
+import { useUnreadChat } from "../../hooks/useUnreadChat";
 import { useAuth } from "../../hooks/useAuth";
 import { ChatContent } from "./chat";
 import { InfoContent } from "./info";
@@ -54,6 +55,7 @@ export default function HomeScreen() {
 // Each column scrolls on its own.
 function WideDashboard() {
   const [lastTab, setLastTab] = useState<"chat" | "info">("chat");
+  const hasUnreadChat = useUnreadChat();
   // A link into a chat thread (e.g. a match card's chat button) shows Chat.
   const { groupId, directId, adminChatId, qualificationMatchId, openAt } = useLocalSearchParams<{ groupId?: string; directId?: string; adminChatId?: string; qualificationMatchId?: string; openAt?: string }>();
   useEffect(() => {
@@ -75,7 +77,10 @@ function WideDashboard() {
       <View style={[styles.dashboardColumn, styles.chatColumn, styles.dashboardColumnDivider]}>
         <View style={styles.dashboardTabRow}>
           {lastTabs.map(([key, label]) => <Pressable key={key} onPress={() => setLastTab(key)} accessibilityRole="tab" accessibilityState={{ selected: lastTab === key }} style={[styles.dashboardTab, lastTab === key && styles.dashboardTabSelected]}>
-            <Text style={[styles.dashboardTabText, lastTab === key && styles.dashboardTabTextSelected]}>{label.toUpperCase()}</Text>
+            <View style={styles.dashboardTabLabel}>
+              <Text style={[styles.dashboardTabText, lastTab === key && styles.dashboardTabTextSelected]}>{label.toUpperCase()}</Text>
+              {key === "chat" && hasUnreadChat ? <View style={styles.unreadDot} accessibilityLabel="Lukemattomia viestejä" /> : null}
+            </View>
           </Pressable>)}
         </View>
         {/* Both stay mounted, so an open chat thread survives a look at Muu. */}
@@ -451,6 +456,9 @@ const styles = StyleSheet.create({
   dashboardTabSelected: { borderBottomColor: colors.green },
   dashboardTabText: { color: colors.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.1 },
   dashboardTabTextSelected: { color: colors.green },
+  dashboardTabLabel: { flexDirection: "row", alignItems: "center", gap: 6 },
+  // As the tab bar's chat dot in (tabs)/_layout.tsx.
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.coral },
   hidden: { display: "none" },
   dashboardColumnTitle: { color: colors.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.1, paddingHorizontal: 22, paddingTop: 14, paddingBottom: 6, backgroundColor: colors.canvas, borderBottomWidth: 1, borderBottomColor: colors.line },
   dashboardColumnBody: { flex: 1, minHeight: 0 },
