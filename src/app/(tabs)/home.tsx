@@ -50,23 +50,38 @@ export default function HomeScreen() {
 }
 
 // Wide browser windows: every tab on one page under one header - Koti,
-// Liiga, and a last column split into Chat (top) and Muu (bottom). Each
-// section scrolls on its own.
+// Liiga, and a last column whose title row switches between Chat and Muu.
+// Each column scrolls on its own.
 function WideDashboard() {
+  const [lastTab, setLastTab] = useState<"chat" | "info">("chat");
+  // A link into a chat thread (e.g. a match card's chat button) shows Chat.
+  const { groupId, directId, adminChatId, qualificationMatchId, openAt } = useLocalSearchParams<{ groupId?: string; directId?: string; adminChatId?: string; qualificationMatchId?: string; openAt?: string }>();
+  useEffect(() => {
+    if (groupId || directId || adminChatId || qualificationMatchId) setLastTab("chat");
+  }, [groupId, directId, adminChatId, qualificationMatchId, openAt]);
+
   const columns = [
-    { key: "home", style: styles.homeColumn, sections: [{ title: "Omat ottelut", content: <HomeContent embedded /> }] },
-    { key: "standings", style: styles.standingsColumn, sections: [{ title: "Sarjataulukot", content: <LeaguesContent embedded /> }] },
-    { key: "chat", style: styles.chatColumn, sections: [{ title: "Chat", content: <ChatContent embedded /> }, { title: "Muu", content: <InfoContent embedded /> }] },
+    { key: "home", style: styles.homeColumn, title: "Omat ottelut", content: <HomeContent embedded /> },
+    { key: "standings", style: styles.standingsColumn, title: "Sarjataulukot", content: <LeaguesContent embedded /> },
   ];
+  const lastTabs = [["chat", "Chat"], ["info", "Muu"]] as const;
   return <View style={styles.page}>
     <ScreenHeader />
     <View style={styles.dashboard}>
       {columns.map((column, index) => <View key={column.key} style={[styles.dashboardColumn, column.style, index > 0 && styles.dashboardColumnDivider]}>
-        {column.sections.map((section, sectionIndex) => <View key={section.title} style={[styles.dashboardSection, sectionIndex > 0 && styles.dashboardSectionDivider]}>
-          <Text style={styles.dashboardColumnTitle}>{section.title.toUpperCase()}</Text>
-          <View style={styles.dashboardColumnBody}>{section.content}</View>
-        </View>)}
+        <Text style={styles.dashboardColumnTitle}>{column.title.toUpperCase()}</Text>
+        <View style={styles.dashboardColumnBody}>{column.content}</View>
       </View>)}
+      <View style={[styles.dashboardColumn, styles.chatColumn, styles.dashboardColumnDivider]}>
+        <View style={styles.dashboardTabRow}>
+          {lastTabs.map(([key, label]) => <Pressable key={key} onPress={() => setLastTab(key)} accessibilityRole="tab" accessibilityState={{ selected: lastTab === key }} style={[styles.dashboardTab, lastTab === key && styles.dashboardTabSelected]}>
+            <Text style={[styles.dashboardTabText, lastTab === key && styles.dashboardTabTextSelected]}>{label.toUpperCase()}</Text>
+          </Pressable>)}
+        </View>
+        {/* Both stay mounted, so an open chat thread survives a look at Muu. */}
+        <View style={[styles.dashboardColumnBody, lastTab !== "chat" && styles.hidden]}><ChatContent embedded /></View>
+        <View style={[styles.dashboardColumnBody, lastTab !== "info" && styles.hidden]}><InfoContent embedded /></View>
+      </View>
     </View>
   </View>;
 }
@@ -431,8 +446,12 @@ const styles = StyleSheet.create({
   homeColumn: { flex: 1.15 },
   standingsColumn: { flex: 1 },
   chatColumn: { flex: 1.1 },
-  dashboardSection: { flex: 1, minHeight: 0 },
-  dashboardSectionDivider: { borderTopWidth: 1, borderTopColor: colors.line },
+  dashboardTabRow: { flexDirection: "row", backgroundColor: colors.canvas, borderBottomWidth: 1, borderBottomColor: colors.line },
+  dashboardTab: { flex: 1, alignItems: "center", paddingTop: 14, paddingBottom: 6, borderBottomWidth: 2, borderBottomColor: "transparent", marginBottom: -1 },
+  dashboardTabSelected: { borderBottomColor: colors.green },
+  dashboardTabText: { color: colors.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.1 },
+  dashboardTabTextSelected: { color: colors.green },
+  hidden: { display: "none" },
   dashboardColumnTitle: { color: colors.muted, fontSize: 10, fontWeight: "900", letterSpacing: 1.1, paddingHorizontal: 22, paddingTop: 14, paddingBottom: 6, backgroundColor: colors.canvas, borderBottomWidth: 1, borderBottomColor: colors.line },
   dashboardColumnBody: { flex: 1, minHeight: 0 },
   scroll: { flex: 1 },
