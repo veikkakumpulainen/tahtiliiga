@@ -1,12 +1,13 @@
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import GroupMatches from "../../components/GroupMatches";
 import LeagueInfoModal from "../../components/LeagueInfoModal";
 import LeagueRoundSchedule from "../../components/LeagueRoundSchedule";
 import ScreenHeader, { leagueStatusLabels } from "../../components/ScreenHeader";
 import { useSelectedLeague } from "../../context/SelectedLeagueContext";
+import { type ColumnFrame, DashboardColumnContext } from "../../context/DashboardColumnContext";
 import { useWideLayout } from "../../hooks/useAppColumn";
 import { useUnreadChat } from "../../hooks/useUnreadChat";
 import { useAuth } from "../../hooks/useAuth";
@@ -67,13 +68,27 @@ function WideDashboard() {
     { key: "standings", style: styles.standingsColumn, title: "Sarjataulukot", content: <LeaguesContent embedded /> },
   ];
   const lastTabs = [["chat", "Chat"], ["info", "Muu"]] as const;
+
+  // Where Omat ottelut sits in the window, for the match editor's modals
+  // (see DashboardColumnContext). Re-measured whenever the column resizes.
+  const homeColumnRef = useRef<View>(null);
+  const [homeColumnFrame, setHomeColumnFrame] = useState<ColumnFrame | null>(null);
+  const measureHomeColumn = useCallback(() => homeColumnRef.current?.measureInWindow((x, _y, width) => {
+    setHomeColumnFrame((current) => current && current.left === x && current.width === width ? current : { left: x, width });
+  }), []);
+  // The centered page can move without the column's own layout changing.
+  const { width: windowWidth } = useWindowDimensions();
+  useEffect(() => { measureHomeColumn(); }, [windowWidth, measureHomeColumn]);
+
   return <View style={styles.page}>
     <ScreenHeader />
     <View style={styles.dashboard}>
-      {columns.map((column, index) => <View key={column.key} style={[styles.dashboardColumn, column.style, index > 0 && styles.dashboardColumnDivider]}>
-        <Text style={styles.dashboardColumnTitle}>{column.title.toUpperCase()}</Text>
-        <View style={styles.dashboardColumnBody}>{column.content}</View>
-      </View>)}
+      <DashboardColumnContext.Provider value={homeColumnFrame}>
+        {columns.map((column, index) => <View key={column.key} ref={column.key === "home" ? homeColumnRef : undefined} onLayout={column.key === "home" ? measureHomeColumn : undefined} style={[styles.dashboardColumn, column.style, index > 0 && styles.dashboardColumnDivider]}>
+          <Text style={styles.dashboardColumnTitle}>{column.title.toUpperCase()}</Text>
+          <View style={styles.dashboardColumnBody}>{column.content}</View>
+        </View>)}
+      </DashboardColumnContext.Provider>
       <View style={[styles.dashboardColumn, styles.chatColumn, styles.dashboardColumnDivider]}>
         <View style={styles.dashboardTabRow}>
           {lastTabs.map(([key, label]) => <Pressable key={key} onPress={() => setLastTab(key)} accessibilityRole="tab" accessibilityState={{ selected: lastTab === key }} style={[styles.dashboardTab, lastTab === key && styles.dashboardTabSelected]}>

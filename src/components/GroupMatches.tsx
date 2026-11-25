@@ -2,7 +2,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { useDashboardColumn } from "../context/DashboardColumnContext";
 import { formatFinnishDate, formatFinnishDateTime } from "../lib/dates";
 import { supabase } from "../lib/supabase";
 import { colors, shadow } from "../theme";
@@ -53,6 +54,13 @@ function isValidSet(set: SetScore) {
 export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, isAdmin = false }: { teamId?: string; teamName?: string; groupId?: string; ownGroupName?: string; isAdmin?: boolean }) {
   const [matches, setMatches] = useState<Match[]>([]);
   const [roundName, setRoundName] = useState<string | null>(null);
+  // On the wide web dashboard the editor and its pickers open over the Omat
+  // ottelut column: the full-window backdrop gets side padding that leaves
+  // just that column for the content (see DashboardColumnContext).
+  const columnFrame = useDashboardColumn();
+  const { width: windowWidth } = useWindowDimensions();
+  const columnInset = columnFrame ? { paddingLeft: columnFrame.left, paddingRight: Math.max(0, windowWidth - columnFrame.left - columnFrame.width) } : null;
+  const pickerInset = columnInset ? { paddingLeft: columnInset.paddingLeft + 24, paddingRight: columnInset.paddingRight + 24 } : null;
   // Regular-round private chats are captain-to-captain, so only the captain gets the chat button there.
   const [isCaptain, setIsCaptain] = useState(false);
   const [openingChatId, setOpeningChatId] = useState<string | null>(null);
@@ -601,7 +609,7 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
     </View>)}
     </>}
     <Modal visible={Boolean(selected)} transparent animationType="slide" onRequestClose={() => setSelected(null)}>
-      <View style={styles.modalBackdrop}><ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}><View style={styles.modal}>
+      <View style={[styles.modalBackdrop, columnInset]}><ScrollView contentContainerStyle={styles.modalScroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}><View style={styles.modal}>
         <View style={styles.modalHeader}><Text style={styles.modalTitle}>{selected?.home} vs {selected?.away}</Text><Pressable onPress={() => setSelected(null)}><Text style={styles.close}>×</Text></Pressable></View>
         <View style={styles.modeRow}>
           <Pressable onPress={() => setEditorSection("details")} style={[styles.mode, editorSection === "details" && styles.modeSelected]}><Text style={[styles.modeText, editorSection === "details" && styles.modeTextSelected]}>Tiedot</Text></Pressable>
@@ -638,7 +646,7 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
       </View></ScrollView></View>
     </Modal>
     <Modal visible={calendarVisible} transparent animationType="fade" onRequestClose={() => setCalendarVisible(false)}>
-      <Pressable style={styles.pickerBackdrop} onPress={() => setCalendarVisible(false)}>
+      <Pressable style={[styles.pickerBackdrop, pickerInset]} onPress={() => setCalendarVisible(false)}>
         <Pressable style={styles.calendarCard} onPress={(event) => event.stopPropagation()}>
           <View style={styles.calendarHeader}>
             <Pressable onPress={() => setCalendarMonth((current) => current.month === 0 ? { year: current.year - 1, month: 11 } : { year: current.year, month: current.month - 1 })}><Text style={styles.calendarNav}>‹</Text></Pressable>
@@ -665,7 +673,7 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
       </Pressable>
     </Modal>
     <Modal visible={timeVisible} transparent animationType="fade" onRequestClose={() => setTimeVisible(false)}>
-      <Pressable style={styles.pickerBackdrop} onPress={() => setTimeVisible(false)}>
+      <Pressable style={[styles.pickerBackdrop, pickerInset]} onPress={() => setTimeVisible(false)}>
         <Pressable style={styles.timeCard} onPress={(event) => event.stopPropagation()}>
           <Text style={styles.calendarTitle}>Ottelun aloitusaika</Text>
           <ScrollView ref={timeListRef} style={styles.timeList}>
@@ -677,7 +685,7 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
       </Pressable>
     </Modal>
     <Modal visible={venuePickerVisible} transparent animationType="fade" onRequestClose={() => setVenuePickerVisible(false)}>
-      <Pressable style={styles.pickerBackdrop} onPress={() => setVenuePickerVisible(false)}>
+      <Pressable style={[styles.pickerBackdrop, pickerInset]} onPress={() => setVenuePickerVisible(false)}>
         <Pressable style={styles.timeCard} onPress={(event) => event.stopPropagation()}>
           <Text style={styles.calendarTitle}>Valitse pelipaikka</Text>
           <ScrollView style={styles.timeList}>
@@ -689,7 +697,7 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
       </Pressable>
     </Modal>
     <Modal visible={bookingVisible} transparent animationType="fade" onRequestClose={() => setBookingVisible(false)}>
-      <Pressable style={styles.pickerBackdrop} onPress={() => setBookingVisible(false)}>
+      <Pressable style={[styles.pickerBackdrop, pickerInset]} onPress={() => setBookingVisible(false)}>
         <Pressable style={styles.timeCard} onPress={(event) => event.stopPropagation()}>
           <Text style={styles.calendarTitle}>Vapaat vuorot</Text>
           <Text style={styles.bookingHint}>Hallin varaussivu aukeaa selaimeen.</Text>
