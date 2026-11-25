@@ -10,6 +10,16 @@ import { type StyleProp, useWindowDimensions, View, type ViewStyle } from "react
 export type ColumnFrame = { left: number; width: number };
 
 const DashboardColumnContext = createContext<ColumnFrame | null>(null);
+// True inside any dashboard column, even before its first measurement.
+const InDashboardContext = createContext(false);
+
+// Inside the dashboard everything is on the home route, so a link into a
+// chat thread should only set that route's params (the chat column reads
+// them) - navigating to the chat tab would blur and refocus home and make
+// every column reload.
+export function useInDashboard() {
+  return useContext(InDashboardContext);
+}
 
 export function DashboardColumn({ style, children }: { style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const ref = useRef<View>(null);
@@ -21,7 +31,9 @@ export function DashboardColumn({ style, children }: { style?: StyleProp<ViewSty
   const { width: windowWidth } = useWindowDimensions();
   useEffect(() => { measure(); }, [windowWidth, measure]);
   return <View ref={ref} onLayout={measure} style={style}>
-    <DashboardColumnContext.Provider value={frame}>{children}</DashboardColumnContext.Provider>
+    <InDashboardContext.Provider value={true}>
+      <DashboardColumnContext.Provider value={frame}>{children}</DashboardColumnContext.Provider>
+    </InDashboardContext.Provider>
   </View>;
 }
 

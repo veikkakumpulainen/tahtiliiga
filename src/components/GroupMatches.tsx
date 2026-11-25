@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { useColumnInset } from "../context/DashboardColumnContext";
+import { useColumnInset, useInDashboard } from "../context/DashboardColumnContext";
 import { formatFinnishDate, formatFinnishDateTime } from "../lib/dates";
 import { supabase } from "../lib/supabase";
 import { colors, shadow } from "../theme";
@@ -79,6 +79,9 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
   // ottelut column (see DashboardColumnContext).
   const columnInset = useColumnInset();
   const pickerInset = useColumnInset(24);
+  // The chat tab, or on the dashboard just the chat column (see useInDashboard).
+  const inDashboard = useInDashboard();
+  const openChat = (params: Record<string, string>) => inDashboard ? router.setParams(params) : router.push({ pathname: "/(tabs)/chat", params } as never);
   // Regular-round private chats are captain-to-captain, so only the captain gets the chat button there.
   const [isCaptain, setIsCaptain] = useState(false);
   const [openingChatId, setOpeningChatId] = useState<string | null>(null);
@@ -248,7 +251,7 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
     if (!supabase || !teamId) return;
     const openAt = String(Date.now());
     if (match.qualification) {
-      router.push({ pathname: "/(tabs)/chat", params: { qualificationMatchId: match.id, openAt } } as never);
+      openChat({ qualificationMatchId: match.id, openAt });
       return;
     }
     setOpeningChatId(match.id);
@@ -256,7 +259,7 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
     setOpeningChatId(null);
     if (startError || !data) { setChatError({ matchId: match.id, message: `Chattia ei voitu avata: ${startError?.message ?? "yritä uudelleen."}` }); return; }
     setChatError(null);
-    router.push({ pathname: "/(tabs)/chat", params: { directId: data as string, openAt } } as never);
+    openChat({ directId: data as string, openAt });
   };
 
   const openEditor = async (match: Match, section: "details" | "result" = "details") => {
