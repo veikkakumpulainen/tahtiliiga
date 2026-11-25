@@ -35,21 +35,42 @@ function formatSetResult(setScores: SetScore[], walkoverWinnerId: string | null 
   return sets.map((set) => `${set.home}-${set.away}${set.tiebreak ? ` (${set.homeTiebreak}-${set.awayTiebreak})` : ""}`).join(", ");
 }
 
-function isValidSet(set: SetScore) {
-  if (set.home === null || set.away === null || set.home === set.away) return false;
+// 7-6 is the only score with a tiebreak; 7-7 also opens it, since that's
+// what someone entering the tiebreak's outcome as an extra game types.
+const opensTiebreak = (home: number | null, away: number | null) => home !== null && away !== null && Math.max(home, away) === 7 && Math.min(home, away) >= 6;
+
+// Why a set's score isn't valid, in words that say how to fix it - null when
+// it is. Same rules as match_result_error() in 134_validate_match_results.sql
+// (6-0..6-4, 7-5, or 7-6 with tiebreak points), plus that a tiebreak won by
+// more than two points ends at 7.
+function setProblem(set: SetScore, homeName: string, awayName: string): string | null {
+  if (set.home === null && set.away === null) return "Valitse erän pelit molemmille joukkueille.";
+  if (set.home === null || set.away === null) return `Valitse erän pelit myös joukkueelle ${set.home === null ? homeName : awayName}.`;
+  const score = `${set.home}-${set.away}`;
   const high = Math.max(set.home, set.away);
   const low = Math.min(set.home, set.away);
-  if (high === 6) return low <= 4 && !set.tiebreak;
-  if (high !== 7 || !((low === 5 && !set.tiebreak) || (low === 6 && set.tiebreak))) return false;
-  if (!set.tiebreak) return true;
-  const homeTiebreak = Number(set.homeTiebreak);
-  const awayTiebreak = Number(set.awayTiebreak);
-  const winnerIsHome = set.home === 7;
-  return Number.isInteger(homeTiebreak) && Number.isInteger(awayTiebreak)
-    && homeTiebreak >= 0 && awayTiebreak >= 0
-    && (winnerIsHome ? homeTiebreak : awayTiebreak) >= 7
-    && Math.abs(homeTiebreak - awayTiebreak) >= 2;
+  if (high === low && high === 6) return "Tilanteessa 6-6 pelataan tiebreak, ja sen voittaja saa erän 7-6. Merkitse erä 7-6, niin tiebreakin pisteille aukeaa kentät.";
+  if (high === low && high === 7) return "Erä ei voi päättyä 7-7. Tilanteessa 6-6 pelataan tiebreak, ja sen voittaja saa erän 7-6. Merkitse erä 7-6 ja tiebreakin pisteet.";
+  if (high === low) return `Erä ei voi päättyä tasan (${score}). Erän voittaja tarvitsee vähintään 6 peliä ja kahden pelin eron.`;
+  if (high < 6) return `Erä ${score} on kesken: erän voittaja tarvitsee vähintään 6 peliä.`;
+  if (high === 6 && low === 5) return "Erä ei voi päättyä 6-5: peli jatkuu, ja erä päättyy 7-5 tai tiebreakin jälkeen 7-6.";
+  if (high === 7 && low <= 4) return `Erä ei voi päättyä ${score}: 7 peliä tulee vain tuloksilla 7-5 ja 7-6. Jos erä päättyi kuuteen peliin, merkitse ${set.home === 7 ? `6-${set.away}` : `${set.home}-6`}.`;
+  if (high === 7 && low === 6) {
+    const winnerName = set.home === 7 ? homeName : awayName;
+    if (!set.tiebreak || set.homeTiebreak === "" || set.awayTiebreak === "") return "Erä 7-6 ratkesi tiebreakissa. Merkitse tiebreakin pisteet molemmille joukkueille.";
+    const winnerPoints = Number(set.home === 7 ? set.homeTiebreak : set.awayTiebreak);
+    const loserPoints = Number(set.home === 7 ? set.awayTiebreak : set.homeTiebreak);
+    const tiebreakScore = `${set.homeTiebreak}-${set.awayTiebreak}`;
+    if (winnerPoints <= loserPoints) return `Erän voitti ${winnerName}, joten myös tiebreakin voittajan pitää olla ${winnerName} (nyt tiebreak ${tiebreakScore}).`;
+    if (winnerPoints < 7) return `Tiebreak pelataan vähintään 7 pisteeseen: voittajalla ${winnerName} on nyt ${winnerPoints} (tiebreak ${tiebreakScore}).`;
+    if (winnerPoints - loserPoints < 2) return `Tiebreak voitetaan kahden pisteen erolla, joten ${tiebreakScore} ei käy. Esimerkiksi ${loserPoints + 2}-${loserPoints} olisi mahdollinen.`;
+    if (winnerPoints > 7 && winnerPoints - loserPoints > 2) return `Tiebreak ${tiebreakScore} ei ole mahdollinen: tiebreak päättyy heti, kun toisella on 7 pistettä ja kahden pisteen johto. Yli 7 pisteen tiebreak päättyy aina kahden pisteen erolla (esim. 9-7).`;
+  }
+  return null;
 }
+
+// "1", "1 ja 3", "1, 2 ja 3".
+const joinSetNumbers = (numbers: number[]) => numbers.length < 2 ? numbers.join("") : `${numbers.slice(0, -1).join(", ")} ja ${numbers[numbers.length - 1]}`;
 
 export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, isAdmin = false }: { teamId?: string; teamName?: string; groupId?: string; ownGroupName?: string; isAdmin?: boolean }) {
   const [matches, setMatches] = useState<Match[]>([]);
@@ -82,6 +103,9 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
   const [bookingHalls, setBookingHalls] = useState<{ name: string; url: string }[]>([]);
   const [bookingVisible, setBookingVisible] = useState(false);
   const [setScores, setSetScores] = useState<SetScore[]>(emptySetScores());
+  // Per-set problems from the last failed save, shown in each set's card
+  // until that set is edited.
+  const [setProblems, setSetProblems] = useState<(string | null)[]>([]);
   const [resultMode, setResultMode] = useState<"sets" | "walkover" | "double_walkover">("sets");
   const [walkoverWinnerId, setWalkoverWinnerId] = useState<string | null>(null);
   const [qualificationWinnerId, setQualificationWinnerId] = useState<string | null>(null);
@@ -273,6 +297,7 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
     setVenueOptions(halls.map((hall) => hall.name));
     setBookingHalls(halls.flatMap((hall) => hall.booking_url ? [{ name: hall.name, url: hall.booking_url }] : []));
     setSetScores(readSetScores(match.setScores));
+    setSetProblems([]);
     setResultMode(match.walkoverWinnerId ? "walkover" : match.doubleWalkover ? "double_walkover" : "sets");
     setWalkoverWinnerId(match.walkoverWinnerId ?? null);
     setQualificationWinnerId(match.homeScore != null && match.awayScore != null ? match.homeScore > match.awayScore ? match.homeId : match.awayId : null);
@@ -380,21 +405,23 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
     setMatches((current) => current.map((item) => item.id === match.id ? { ...item, homeSubstituteApproved: team === "home" ? true : item.homeSubstituteApproved, awaySubstituteApproved: team === "away" ? true : item.awaySubstituteApproved } : item));
   };
 
+  const clearSetProblem = (index: number) => setSetProblems((current) => current[index] ? current.map((problem, setIndex) => setIndex === index ? null : problem) : current);
+
   const updateSet = (index: number, key: keyof SetScore, value: number | boolean | string | null) => {
     setSetScores((current) => current.map((set, setIndex) => setIndex === index ? { ...set, [key]: value } : set));
+    clearSetProblem(index);
   };
 
+  // Picking 7-6 (or 7-7) opens the tiebreak fields; moving away from those
+  // scores closes them and drops the tiebreak points.
   const toggleScore = (index: number, team: "home" | "away", score: number) => {
-    updateSet(index, team, setScores[index][team] === score ? null : score);
-  };
-
-  const toggleTiebreak = (index: number) => {
-    const set = setScores[index];
-    updateSet(index, "tiebreak", !set.tiebreak);
-    if (set.tiebreak) {
-      updateSet(index, "homeTiebreak", "");
-      updateSet(index, "awayTiebreak", "");
-    }
+    setSetScores((current) => current.map((set, setIndex) => {
+      if (setIndex !== index) return set;
+      const next = { ...set, [team]: set[team] === score ? null : score };
+      const tiebreak = opensTiebreak(next.home, next.away);
+      return tiebreak === set.tiebreak ? next : { ...next, tiebreak, homeTiebreak: "", awayTiebreak: "" };
+    }));
+    clearSetProblem(index);
   };
 
   const saveMatch = async () => {
@@ -454,24 +481,21 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
       savedWalkoverWinnerId = walkoverWinnerId;
       completed = true;
     } else {
-      const playedSets = setScores.filter((set) => set.home !== null && set.away !== null);
-      if (setScores.some((set) => (set.home === null) !== (set.away === null))) {
-        setError("Valitse molempien joukkueiden pisteet jokaiselle merkitylle setille.");
-        return;
-      }
-      if (playedSets.length > 0) {
-        const minimumSets = selected.qualification ? 2 : 3;
-        if (playedSets.length < minimumSets || playedSets.some((set) => !isValidSet(set))) {
-          setError(selected.qualification ? "Kirjaa kaksi tai kolme kelvollista erää. Erä päättyy 6-0 - 6-4, 7-5 tai 7-6." : "Kirjaa kaikki kolme kelvollista erää. Erä päättyy 6-0 - 6-4, 7-5 tai 7-6. Tiebreakiin merkitään myös pisteet, vähintään 7 ja kahden pisteen erolla.");
+      // A regular round match is all three sets. Nothing entered at all just
+      // saves the other details without a result.
+      if (setScores.some((set) => set.home !== null || set.away !== null)) {
+        const problems = setScores.map((set) => setProblem(set, selected.home, selected.away));
+        const badSets = problems.flatMap((problem, index) => problem ? [index + 1] : []);
+        if (badSets.length > 0) {
+          setSetProblems(problems);
+          setError(badSets.length === 1
+            ? `Erä ${badSets[0]}: ${problems[badSets[0] - 1]}`
+            : `Tarkista erät ${joinSetNumbers(badSets)}. Virheen syy näkyy kunkin erän kohdalla.`);
           return;
         }
-        homeSets = playedSets.filter((set) => set.home! > set.away!).length;
-        awaySets = playedSets.filter((set) => set.away! > set.home!).length;
-        if (Math.max(homeSets, awaySets) < 2) {
-          setError("Ottelun voittajan tulee voittaa vähintään kaksi kolmesta setistä.");
-          return;
-        }
-        savedSetScores = playedSets;
+        homeSets = setScores.filter((set) => set.home! > set.away!).length;
+        awaySets = setScores.filter((set) => set.away! > set.home!).length;
+        savedSetScores = setScores;
         completed = true;
       }
     }
@@ -634,11 +658,12 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
         <View style={styles.walkover}><Pressable onPress={() => setQualificationWinnerId(selected.homeId)} style={[styles.winner, qualificationWinnerId === selected.homeId && styles.winnerSelected]}><Text style={[styles.winnerText, qualificationWinnerId === selected.homeId && styles.winnerTextSelected]}>{selected.home}</Text></Pressable><Pressable onPress={() => setQualificationWinnerId(selected.awayId)} style={[styles.winner, qualificationWinnerId === selected.awayId && styles.winnerSelected]}><Text style={[styles.winnerText, qualificationWinnerId === selected.awayId && styles.winnerTextSelected]}>{selected.away}</Text></Pressable></View></> : <View style={styles.walkover}><Text style={styles.walkoverHint}>{resultEntryHint}</Text></View>}
         </> : <><Text style={styles.fieldLabel}>LOPPUTULOS</Text>
         <View style={styles.modeRow}><Pressable onPress={() => setResultMode("sets")} style={[styles.mode, resultMode === "sets" && styles.modeSelected]}><Text style={[styles.modeText, resultMode === "sets" && styles.modeTextSelected]}>Erät</Text></Pressable><Pressable onPress={() => setResultMode("walkover")} style={[styles.walkoverMode, resultMode === "walkover" && styles.walkoverModeSelected]}><Text style={[styles.walkoverModeText, resultMode === "walkover" && styles.walkoverModeTextSelected]}>Luovutusvoitto</Text></Pressable>{isAdmin ? <Pressable onPress={() => setResultMode("double_walkover")} style={[styles.walkoverMode, resultMode === "double_walkover" && styles.walkoverModeSelected]}><Text style={[styles.walkoverModeText, resultMode === "double_walkover" && styles.walkoverModeTextSelected]}>Ei pelattu</Text></Pressable> : null}</View>
-        {resultMode === "double_walkover" ? <View style={styles.walkover}><Text style={styles.walkoverHint}>Kumpikaan joukkue ei jättänyt ottelua sovittua. Tulokseksi kirjataan 6-0, 0-6, 0-0, eikä kumpikaan joukkue saa tästä ottelusta yhtään pistettä.</Text></View> : resultMode === "walkover" ? <View style={styles.walkover}><Text style={styles.walkoverHint}>Valitse luovutusvoiton saanut joukkue.</Text><Pressable onPress={() => setWalkoverWinnerId(selected?.homeId ?? null)} style={[styles.winner, walkoverWinnerId === selected?.homeId && styles.winnerSelected]}><Text style={[styles.winnerText, walkoverWinnerId === selected?.homeId && styles.winnerTextSelected]}>{selected?.home}</Text></Pressable><Pressable onPress={() => setWalkoverWinnerId(selected?.awayId ?? null)} style={[styles.winner, walkoverWinnerId === selected?.awayId && styles.winnerSelected]}><Text style={[styles.winnerText, walkoverWinnerId === selected?.awayId && styles.winnerTextSelected]}>{selected?.away}</Text></Pressable></View> : !resultEntryReady ? <View style={styles.walkover}><Text style={styles.walkoverHint}>{resultEntryHint} Luovutusvoiton voi merkata ilman kokoonpanoja.</Text></View> : <>{setScores.map((set, index) => <View key={index} style={styles.setCard}>
+        {resultMode === "double_walkover" ? <View style={styles.walkover}><Text style={styles.walkoverHint}>Kumpikaan joukkue ei jättänyt ottelua sovittua. Tulokseksi kirjataan 6-0, 0-6, 0-0, eikä kumpikaan joukkue saa tästä ottelusta yhtään pistettä.</Text></View> : resultMode === "walkover" ? <View style={styles.walkover}><Text style={styles.walkoverHint}>Valitse luovutusvoiton saanut joukkue.</Text><Pressable onPress={() => setWalkoverWinnerId(selected?.homeId ?? null)} style={[styles.winner, walkoverWinnerId === selected?.homeId && styles.winnerSelected]}><Text style={[styles.winnerText, walkoverWinnerId === selected?.homeId && styles.winnerTextSelected]}>{selected?.home}</Text></Pressable><Pressable onPress={() => setWalkoverWinnerId(selected?.awayId ?? null)} style={[styles.winner, walkoverWinnerId === selected?.awayId && styles.winnerSelected]}><Text style={[styles.winnerText, walkoverWinnerId === selected?.awayId && styles.winnerTextSelected]}>{selected?.away}</Text></Pressable></View> : !resultEntryReady ? <View style={styles.walkover}><Text style={styles.walkoverHint}>{resultEntryHint} Luovutusvoiton voi merkata ilman kokoonpanoja.</Text></View> : <>{setScores.map((set, index) => <View key={index} style={[styles.setCard, setProblems[index] && styles.setCardError]}>
           <Text style={styles.setTitle}>ERÄ {index + 1}</Text>
           <Text style={styles.scoreLabel}>{selected?.home}</Text><View style={styles.scorePicker}>{[0, 1, 2, 3, 4, 5, 6, 7].map((score) => <Pressable key={score} onPress={() => toggleScore(index, "home", score)} style={[styles.scoreButton, set.home === score && styles.scoreButtonSelected]}><Text style={[styles.scoreText, set.home === score && styles.scoreTextSelected]}>{score}</Text></Pressable>)}</View>
           <Text style={styles.scoreLabel}>{selected?.away}</Text><View style={styles.scorePicker}>{[0, 1, 2, 3, 4, 5, 6, 7].map((score) => <Pressable key={score} onPress={() => toggleScore(index, "away", score)} style={[styles.scoreButton, set.away === score && styles.scoreButtonSelected]}><Text style={[styles.scoreText, set.away === score && styles.scoreTextSelected]}>{score}</Text></Pressable>)}</View>
-          <Pressable onPress={() => toggleTiebreak(index)} style={[styles.tiebreak, set.tiebreak && styles.tiebreakSelected]}><Text style={[styles.tiebreakText, set.tiebreak && styles.tiebreakTextSelected]}>Tiebreak</Text></Pressable>{set.tiebreak ? <View style={styles.tiebreakInputs}><View style={styles.tiebreakField}><Text style={styles.tiebreakLabel}>{selected?.home}</Text><TextInput value={set.homeTiebreak} onChangeText={(value) => updateSet(index, "homeTiebreak", value.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder="0" placeholderTextColor={colors.muted} style={styles.tiebreakInput} /></View><View style={styles.tiebreakField}><Text style={styles.tiebreakLabel}>{selected?.away}</Text><TextInput value={set.awayTiebreak} onChangeText={(value) => updateSet(index, "awayTiebreak", value.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder="0" placeholderTextColor={colors.muted} style={styles.tiebreakInput} /></View></View> : null}
+          {set.tiebreak ? <><Text style={styles.tiebreakHeading}>TIEBREAKIN PISTEET</Text><View style={styles.tiebreakInputs}><View style={styles.tiebreakField}><Text style={styles.tiebreakLabel}>{selected?.home}</Text><TextInput value={set.homeTiebreak} onChangeText={(value) => updateSet(index, "homeTiebreak", value.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder="0" placeholderTextColor={colors.muted} style={styles.tiebreakInput} /></View><View style={styles.tiebreakField}><Text style={styles.tiebreakLabel}>{selected?.away}</Text><TextInput value={set.awayTiebreak} onChangeText={(value) => updateSet(index, "awayTiebreak", value.replace(/[^0-9]/g, ""))} keyboardType="number-pad" placeholder="0" placeholderTextColor={colors.muted} style={styles.tiebreakInput} /></View></View></> : null}
+          {setProblems[index] ? <Text style={styles.setErrorText}>{setProblems[index]}</Text> : null}
         </View>)}</>}</>}
         </>}
         {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -714,7 +739,7 @@ export default function GroupMatches({ teamId, teamName, groupId, ownGroupName, 
 }
 
 const styles = StyleSheet.create({
-  section: { marginTop: 25 }, heading: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }, title: { color: colors.ink, fontSize: 21, fontWeight: "800" }, titleGroupName: { color: colors.muted, fontSize: 14, fontWeight: "700" }, counter: { color: colors.muted, fontSize: 11, fontWeight: "700" }, hint: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 9, marginBottom: 12 }, empty: { color: colors.muted, fontSize: 13, paddingVertical: 12 }, match: { backgroundColor: colors.surface, borderRadius: 16, padding: 15, marginBottom: 10, ...shadow }, matchTop: { flexDirection: "row", justifyContent: "space-between" }, status: { color: colors.muted, fontSize: 9, fontWeight: "900", letterSpacing: 0.8, flexShrink: 1 }, own: { color: colors.coral, fontSize: 9, fontWeight: "900", letterSpacing: 0.8 }, teams: { flexDirection: "row", alignItems: "flex-start", marginTop: 13 }, teamColumn: { flex: 1 }, team: { color: colors.ink, fontSize: 14, fontWeight: "800" }, teamPlayers: { color: colors.muted, fontSize: 11, fontWeight: "700", marginTop: 4 }, teamPlayersMissing: { color: colors.coral, fontSize: 11, fontWeight: "700", marginTop: 4, fontStyle: "italic" }, ownTeam: { color: colors.ink }, vs: { color: colors.muted, fontSize: 9, fontWeight: "900", marginHorizontal: 9, marginTop: 2 }, result: { color: colors.greenBright, fontSize: 12, fontWeight: "800", marginTop: 10 }, editButton: { borderTopWidth: 1, borderTopColor: colors.line, marginTop: 13, paddingTop: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, editSingle: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, editText: { color: colors.green, fontWeight: "800", fontSize: 12 }, chatButton: { marginLeft: 12, width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" }, modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }, modalScroll: { flexGrow: 1, justifyContent: "flex-end" }, modal: { width: "100%", maxWidth: 640, alignSelf: "center", backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 32 }, modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }, modalTitle: { color: colors.ink, fontSize: 20, fontWeight: "800", flex: 1 }, close: { color: colors.green, fontSize: 28, lineHeight: 28, fontWeight: "700" }, fieldLabel: { color: colors.muted, fontSize: 9, letterSpacing: 1, fontWeight: "900", marginTop: 13, marginBottom: 7 }, input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, color: colors.ink, padding: 13, backgroundColor: colors.surface }, modeRow: { flexDirection: "row", gap: 8 }, mode: { flex: 1, borderWidth: 1, borderColor: colors.line, padding: 12, borderRadius: 10, alignItems: "center" }, modeSelected: { backgroundColor: colors.green, borderColor: colors.green }, modeText: { color: colors.ink, fontWeight: "800", fontSize: 12 }, modeTextSelected: { color: colors.surface }, setCard: { backgroundColor: colors.canvas, borderRadius: 12, padding: 12, marginTop: 12 }, setTitle: { color: colors.green, fontSize: 10, letterSpacing: 1, fontWeight: "900" }, scoreLabel: { color: colors.ink, fontSize: 12, fontWeight: "800", marginTop: 11 }, scorePicker: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }, scoreButton: { width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }, scoreButtonSelected: { backgroundColor: colors.green, borderColor: colors.green }, scoreText: { color: colors.ink, fontWeight: "800" }, scoreTextSelected: { color: colors.surface }, tiebreak: { alignSelf: "flex-start", borderWidth: 1, borderColor: colors.line, borderRadius: 9, paddingHorizontal: 11, paddingVertical: 8, marginTop: 11 }, tiebreakSelected: { backgroundColor: colors.coral, borderColor: colors.coral }, tiebreakText: { color: colors.ink, fontSize: 11, fontWeight: "800" }, tiebreakTextSelected: { color: colors.surface }, tiebreakInputs: { flexDirection: "row", gap: 8, marginTop: 10 }, tiebreakField: { flex: 1 }, tiebreakLabel: { color: colors.ink, fontSize: 11, fontWeight: "800", marginBottom: 5 }, tiebreakInput: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.coral, borderRadius: 9, color: colors.ink, fontSize: 16, fontWeight: "800", padding: 10, textAlign: "center" }, walkover: { backgroundColor: colors.canvas, borderRadius: 12, padding: 12, marginTop: 12 }, walkoverHint: { color: colors.muted, fontSize: 12, marginBottom: 8 }, winner: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 12, backgroundColor: colors.surface, marginTop: 8 }, winnerSelected: { backgroundColor: colors.green, borderColor: colors.green }, winnerText: { color: colors.ink, fontWeight: "800" }, winnerTextSelected: { color: colors.surface }, error: { color: colors.coral, fontSize: 12, lineHeight: 18, marginTop: 14 }, save: { backgroundColor: colors.green, borderRadius: 13, padding: 15, alignItems: "center", marginTop: 20 }, saveText: { color: colors.surface, fontWeight: "800" },
+  section: { marginTop: 25 }, heading: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }, title: { color: colors.ink, fontSize: 21, fontWeight: "800" }, titleGroupName: { color: colors.muted, fontSize: 14, fontWeight: "700" }, counter: { color: colors.muted, fontSize: 11, fontWeight: "700" }, hint: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 9, marginBottom: 12 }, empty: { color: colors.muted, fontSize: 13, paddingVertical: 12 }, match: { backgroundColor: colors.surface, borderRadius: 16, padding: 15, marginBottom: 10, ...shadow }, matchTop: { flexDirection: "row", justifyContent: "space-between" }, status: { color: colors.muted, fontSize: 9, fontWeight: "900", letterSpacing: 0.8, flexShrink: 1 }, own: { color: colors.coral, fontSize: 9, fontWeight: "900", letterSpacing: 0.8 }, teams: { flexDirection: "row", alignItems: "flex-start", marginTop: 13 }, teamColumn: { flex: 1 }, team: { color: colors.ink, fontSize: 14, fontWeight: "800" }, teamPlayers: { color: colors.muted, fontSize: 11, fontWeight: "700", marginTop: 4 }, teamPlayersMissing: { color: colors.coral, fontSize: 11, fontWeight: "700", marginTop: 4, fontStyle: "italic" }, ownTeam: { color: colors.ink }, vs: { color: colors.muted, fontSize: 9, fontWeight: "900", marginHorizontal: 9, marginTop: 2 }, result: { color: colors.greenBright, fontSize: 12, fontWeight: "800", marginTop: 10 }, editButton: { borderTopWidth: 1, borderTopColor: colors.line, marginTop: 13, paddingTop: 12, flexDirection: "row", justifyContent: "space-between", alignItems: "center" }, editSingle: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }, editText: { color: colors.green, fontWeight: "800", fontSize: 12 }, chatButton: { marginLeft: 12, width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" }, modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)" }, modalScroll: { flexGrow: 1, justifyContent: "flex-end" }, modal: { width: "100%", maxWidth: 640, alignSelf: "center", backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 32 }, modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }, modalTitle: { color: colors.ink, fontSize: 20, fontWeight: "800", flex: 1 }, close: { color: colors.green, fontSize: 28, lineHeight: 28, fontWeight: "700" }, fieldLabel: { color: colors.muted, fontSize: 9, letterSpacing: 1, fontWeight: "900", marginTop: 13, marginBottom: 7 }, input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, color: colors.ink, padding: 13, backgroundColor: colors.surface }, modeRow: { flexDirection: "row", gap: 8 }, mode: { flex: 1, borderWidth: 1, borderColor: colors.line, padding: 12, borderRadius: 10, alignItems: "center" }, modeSelected: { backgroundColor: colors.green, borderColor: colors.green }, modeText: { color: colors.ink, fontWeight: "800", fontSize: 12 }, modeTextSelected: { color: colors.surface }, setCard: { backgroundColor: colors.canvas, borderRadius: 12, padding: 12, marginTop: 12, borderWidth: 1, borderColor: "transparent" }, setCardError: { borderColor: colors.coral }, setErrorText: { color: colors.coral, fontSize: 12, lineHeight: 18, marginTop: 10 }, setTitle: { color: colors.green, fontSize: 10, letterSpacing: 1, fontWeight: "900" }, scoreLabel: { color: colors.ink, fontSize: 12, fontWeight: "800", marginTop: 11 }, scorePicker: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 }, scoreButton: { width: 32, height: 32, borderRadius: 8, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }, scoreButtonSelected: { backgroundColor: colors.green, borderColor: colors.green }, scoreText: { color: colors.ink, fontWeight: "800" }, scoreTextSelected: { color: colors.surface }, tiebreakHeading: { color: colors.green, fontSize: 10, letterSpacing: 1, fontWeight: "900", marginTop: 14 }, tiebreakInputs: { flexDirection: "row", gap: 8, marginTop: 8 }, tiebreakField: { flex: 1 }, tiebreakLabel: { color: colors.ink, fontSize: 11, fontWeight: "800", marginBottom: 5 }, tiebreakInput: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.coral, borderRadius: 9, color: colors.ink, fontSize: 16, fontWeight: "800", padding: 10, textAlign: "center" }, walkover: { backgroundColor: colors.canvas, borderRadius: 12, padding: 12, marginTop: 12 }, walkoverHint: { color: colors.muted, fontSize: 12, marginBottom: 8 }, winner: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 12, backgroundColor: colors.surface, marginTop: 8 }, winnerSelected: { backgroundColor: colors.green, borderColor: colors.green }, winnerText: { color: colors.ink, fontWeight: "800" }, winnerTextSelected: { color: colors.surface }, error: { color: colors.coral, fontSize: 12, lineHeight: 18, marginTop: 14 }, save: { backgroundColor: colors.green, borderRadius: 13, padding: 15, alignItems: "center", marginTop: 20 }, saveText: { color: colors.surface, fontWeight: "800" },
   walkoverMode: { borderWidth: 1, borderColor: colors.coral, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 9, alignSelf: "center" },
   walkoverModeSelected: { backgroundColor: colors.coral },
   walkoverModeText: { color: colors.coral, fontSize: 11, fontWeight: "800" },
