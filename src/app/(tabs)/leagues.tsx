@@ -317,7 +317,6 @@ export function LeaguesContent({ embedded = false }: { embedded?: boolean }) {
               <Text style={styles.legendItem}><Text style={styles.qualifies}>⇅</Text> Pelaa karsintaottelun</Text>
             </View>
           </View> : projection && standings.some((standing) => standing.played > 0) ? <View style={styles.projectionLegend}>
-            <Text style={styles.legendTitle}>Jos kierros päättyisi nyt</Text>
             <View style={[styles.legend, styles.legendCompact]}>
               <Text style={styles.legendItem}><Text style={styles.promoted}>▲</Text> Nousemassa ylempään lohkoon</Text>
               <Text style={styles.legendItem}><Text style={styles.relegated}>▼</Text> Putoamassa alempaan lohkoon</Text>
@@ -399,9 +398,7 @@ const styles = StyleSheet.create({
   registeredEmpty: { marginTop: 12 },
   legend: { marginTop: 12, gap: 4 },
   projectionLegend: { marginTop: 4 },
-  legendCompact: { marginTop: 6 },
-  legendTitle: { color: colors.green, fontSize: 12, fontWeight: "900" },
-  legendItem: { color: colors.muted, fontSize: 12, fontWeight: "700" },
+  legendCompact: { marginTop: 6 },  legendItem: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   promoted: { color: "#4CAF50", fontWeight: "900" },
   relegated: { color: colors.coral, fontWeight: "900" },
   qualifies: { color: colors.green, fontWeight: "900" },
