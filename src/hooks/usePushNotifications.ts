@@ -36,28 +36,28 @@ export function usePushNotifications(session: Session | null) {
     if (!supabase || !session?.user.id || Platform.OS === "web") return;
     const client = supabase;
 
-    (async () => {
-      if (Platform.OS === "android") {
-        await Notifications.setNotificationChannelAsync("default", { name: "Tähtiliiga", importance: Notifications.AndroidImportance.DEFAULT });
-      }
-      const existing = await Notifications.getPermissionsAsync();
-      let status = existing.status;
-      if (status !== "granted") {
-        const requested = await Notifications.requestPermissionsAsync();
-        status = requested.status;
-      }
-      if (status !== "granted") return;
-
-      const projectId = Constants.expoConfig?.extra?.eas?.projectId;
-      if (!projectId) return;
-
+    void (async () => {
       try {
+        if (Platform.OS === "android") {
+          await Notifications.setNotificationChannelAsync("default", { name: "Tähtiliiga", importance: Notifications.AndroidImportance.DEFAULT });
+        }
+        const existing = await Notifications.getPermissionsAsync();
+        let status = existing.status;
+        if (status !== "granted") {
+          const requested = await Notifications.requestPermissionsAsync();
+          status = requested.status;
+        }
+        if (status !== "granted") return;
+
+        const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+        if (!projectId) return;
+
         const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
         // Moves the token to this user even if another account used this device before.
         const { error: registerError } = await client.rpc("register_push_token", { token: data, token_platform: Platform.OS === "ios" ? "ios" : "android" });
         if (registerError) console.warn("Push-tokenin tallennus epäonnistui", registerError);
       } catch (error) {
-        console.warn("Push-tokenin haku epäonnistui", error);
+        console.warn("Push-ilmoitusten käyttöönotto epäonnistui", error);
       }
     })();
   }, [session?.user.id]);

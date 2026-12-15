@@ -21,7 +21,7 @@ export default function LeagueIntroContent({ text }: { text: string }) {
     if (!line) { pendingSpacing = nodes.length > 0; return; }
     const isHeading = /^⭐/.test(line);
     const bulletMatch = !isHeading ? line.match(/^[-*•]\s+(.*)$/) : null;
-    const content = isHeading ? line.replace(/^[⭐️\s]+/, "").replace(/[⭐️\s]+$/, "") : bulletMatch ? `• ${bulletMatch[1]}` : line;
+    const content = isHeading ? line.replace(/^(?:⭐️|⭐|\s)+/, "").replace(/(?:⭐️|⭐|\s)+$/, "") : bulletMatch ? `• ${bulletMatch[1]}` : line;
     const baseStyle = isHeading ? styles.modalHeading : bulletMatch ? styles.modalBullet : styles.modalText;
     nodes.push(<Text key={index} style={[baseStyle, pendingSpacing && styles.modalParagraphSpacing]}>{renderFormattedSpans(content, String(index))}</Text>);
     pendingSpacing = false;
