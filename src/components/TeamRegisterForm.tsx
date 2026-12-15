@@ -8,7 +8,19 @@ const levels = ["A", "B", "C", "D", "E", "Aloittelija"] as const;
 const categories = [["avoin", "Avoin"], ["mixty", "Mixty"]] as const;
 type Player = { id: string; first_name: string; last_name: string; player_code: number };
 
-export default function TeamRegisterForm({ leagueId, defaultCategory, onRegistered }: { leagueId: string; defaultCategory?: string; onRegistered?: () => void }) {
+type Props = {
+  leagueId: string;
+  defaultCategory?: string;
+  onRegistered?: () => void;
+  // Shows a Peruuta button under the submit button (disabled while saving).
+  onCancel?: () => void;
+  // "modal": white web modal, fields on the canvas colour.
+  // "screen": full mobile screen on the canvas colour, fields white.
+  variant?: "modal" | "screen";
+};
+
+export default function TeamRegisterForm({ leagueId, defaultCategory, onRegistered, onCancel, variant = "modal" }: Props) {
+  const styles = variant === "screen" ? screenStyles : modalStyles;
   const { session } = useAuth();
   const [teamName, setTeamName] = useState("");
   const [category, setCategory] = useState<string>(defaultCategory ?? "");
@@ -125,16 +137,17 @@ export default function TeamRegisterForm({ leagueId, defaultCategory, onRegister
     <View style={styles.captains}>{captainChoices.map((choice) => <Pressable key={choice.id} onPress={() => setCaptainId(choice.id)} style={[styles.captain, captainId === choice.id && styles.captainSelected]}><Text style={[styles.captainText, captainId === choice.id && styles.captainTextSelected]}>{choice.name}</Text></Pressable>)}</View>
 
     <Text style={styles.label}>ARVIOITU JOUKKUEENNE TAITOTASO</Text>
-    <View style={styles.levels}>{levels.map((level) => <Pressable key={level} onPress={() => setSkillLevel(level)} style={[styles.level, level === "Aloittelija" && styles.levelWide, skillLevel === level && styles.levelSelected]}><Text style={[styles.levelText, skillLevel === level && styles.levelTextSelected]}>{level}</Text></Pressable>)}</View>
+    <View style={styles.levels}>{levels.map((level) => <Pressable key={level} onPress={() => setSkillLevel(level)} style={[styles.level, level === "Aloittelija" && styles.levelWide, skillLevel === level && styles.levelSelected]}><Text style={[styles.levelText, level === "Aloittelija" && styles.levelTextSmall, skillLevel === level && styles.levelTextSelected]}>{level}</Text></Pressable>)}</View>
 
     <Text style={styles.label}>LISÄTIETOA TAITOTASOSTA (valinnainen)</Text>
     <TextInput value={skillDescription} onChangeText={setSkillDescription} multiline placeholder="Kerro lyhyesti lisää joukkueenne taitotasosta. Esim. millä tasolla kilpailette kansallisissa tai montako peliä teillä on takana?" placeholderTextColor={colors.muted} style={[styles.input, styles.textarea]} />
     {error ? <Text style={styles.error}>{error}</Text> : null}
     <Pressable style={styles.button} onPress={() => void registerTeam()} disabled={saving}>{saving ? <ActivityIndicator color={colors.surface} /> : <Text style={styles.buttonText}>Lähetä ilmoittautuminen</Text>}</Pressable>
+    {onCancel ? <Pressable onPress={onCancel} style={styles.cancel} disabled={saving}><Text style={styles.cancelText}>Peruuta</Text></Pressable> : null}
   </View>;
 }
 
-const styles = StyleSheet.create({
+const modalStyles = StyleSheet.create({
   label: { color: colors.muted, fontSize: 9, letterSpacing: 1, fontWeight: "900", marginTop: 13, marginBottom: 7 },
   hint: { color: colors.muted, fontSize: 12, lineHeight: 17, marginBottom: 8 },
   input: { backgroundColor: colors.canvas, borderWidth: 1, borderColor: colors.line, borderRadius: 10, color: colors.ink, fontSize: 15, padding: 14 },
@@ -156,8 +169,38 @@ const styles = StyleSheet.create({
   level: { minWidth: 48, height: 42, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.canvas, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   levelWide: { width: "auto" },
   levelSelected: { backgroundColor: colors.green, borderColor: colors.green },
-  levelText: { color: colors.ink, fontWeight: "800", fontSize: 12 }, levelTextSelected: { color: colors.surface },
+  levelText: { color: colors.ink, fontWeight: "800", fontSize: 12 }, levelTextSmall: {}, levelTextSelected: { color: colors.surface },
   error: { color: colors.coral, fontSize: 12, lineHeight: 18, marginTop: 14 },
   button: { backgroundColor: colors.green, borderRadius: 8, padding: 16, alignItems: "center", marginTop: 22 },
   buttonText: { color: colors.surface, fontSize: 15, fontWeight: "900" },
+  cancel: { alignItems: "center", padding: 16 }, cancelText: { color: colors.muted, fontWeight: "800" },
+});
+
+const screenStyles = StyleSheet.create({
+  label: { color: colors.muted, fontSize: 9, letterSpacing: 1, fontWeight: "900", marginTop: 17, marginBottom: 7 },
+  hint: { color: colors.muted, fontSize: 12, lineHeight: 17, marginBottom: 8 },
+  input: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 12, color: colors.ink, padding: 14 },
+  textarea: { minHeight: 140, textAlignVertical: "top" },
+  searchRow: { flexDirection: "row", gap: 8, alignItems: "center" }, searchInput: { flex: 1 },
+  result: { alignItems: "center", backgroundColor: colors.surface, borderColor: colors.line, borderRadius: 10, borderWidth: 1, flexDirection: "row", justifyContent: "space-between", marginTop: 7, padding: 12 },
+  resultText: { color: colors.ink, fontWeight: "700" }, resultAdd: { color: colors.green, fontSize: 12, fontWeight: "800" },
+  member: { color: colors.ink, backgroundColor: colors.surface, borderRadius: 10, fontSize: 13, fontWeight: "700", marginTop: 7, padding: 12 },
+  memberRow: { alignItems: "center", flexDirection: "row", gap: 8 }, remove: { color: colors.coral, fontSize: 12, fontWeight: "800" },
+  captains: { gap: 8 },
+  captain: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 12 },
+  captainSelected: { backgroundColor: colors.green, borderColor: colors.green },
+  captainText: { color: colors.ink, fontSize: 13, fontWeight: "700" }, captainTextSelected: { color: colors.surface },
+  categories: { flexDirection: "row", gap: 9 },
+  category: { flex: 1, height: 42, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  categorySelected: { backgroundColor: colors.green, borderColor: colors.green },
+  categoryText: { color: colors.ink, fontWeight: "900", fontSize: 13 }, categoryTextSelected: { color: colors.surface },
+  levels: { flexDirection: "row", flexWrap: "wrap", gap: 9 },
+  level: { width: 48, height: 42, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  levelWide: { width: "auto" },
+  levelSelected: { backgroundColor: colors.green, borderColor: colors.green },
+  levelText: { color: colors.ink, fontWeight: "900" }, levelTextSmall: { fontSize: 12 }, levelTextSelected: { color: colors.surface },
+  error: { color: colors.coral, fontSize: 12, lineHeight: 18, marginTop: 12 },
+  button: { backgroundColor: colors.green, borderRadius: 13, alignItems: "center", padding: 16, marginTop: 22 },
+  buttonText: { color: colors.surface, fontSize: 14, fontWeight: "800" },
+  cancel: { alignItems: "center", padding: 16 }, cancelText: { color: colors.muted, fontWeight: "800" },
 });
