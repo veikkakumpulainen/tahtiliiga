@@ -1,20 +1,20 @@
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { legalEffectiveDate, termsSections } from "../lib/legalContent";
+import { legalEffectiveDate, type LegalSection } from "../lib/legalContent";
 import { colors } from "../theme";
 
 const MOBILE_BREAKPOINT = 760;
 
-export default function TermsScreen() {
+export default function LegalPage({ title, sections }: { title: string; sections: LegalSection[] }) {
   const { width } = useWindowDimensions();
   const isMobile = width < MOBILE_BREAKPOINT;
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={[styles.container, isMobile && styles.containerMobile]}>
-        <Text style={styles.mainTitle}>Käyttöehdot</Text>
+        <Text style={styles.mainTitle}>{title}</Text>
         <Text style={styles.subtitle}>{legalEffectiveDate}</Text>
 
-        {termsSections.map((section, idx) => (
+        {sections.map((section, idx) => (
           <View key={idx} style={styles.section}>
             <Text style={styles.heading}>{section.heading}</Text>
             <Text style={styles.text}>{section.text}</Text>
